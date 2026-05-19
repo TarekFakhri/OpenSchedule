@@ -89,6 +89,9 @@ ignore = [
 "src/openschedule/core/types.py" = ["TC001", "TC003"]
 # FastMCP introspects type hints at runtime to generate JSON Schema.
 "src/openschedule/mcp/server.py" = ["TC001", "TC003"]
+# FastAPI introspects type hints at runtime for request models / OpenAPI.
+"src/openschedule/api/app.py" = ["TC001", "TC003"]
+"src/openschedule/api/schemas.py" = ["TC001", "TC003"]
 
 [tool.ruff.format]
 quote-style = "double"
