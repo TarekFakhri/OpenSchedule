@@ -7,12 +7,14 @@ no logic of their own.
 
 from openschedule.core import time
 from openschedule.core.availability import compute_availability_windows
+from openschedule.core.check import check_block
 from openschedule.core.describe import describe_policy
 from openschedule.core.discovery import describe_doctrine, list_doctrines
 from openschedule.core.doctrines import DOCTRINES, get_doctrine
 from openschedule.core.errors import OpenScheduleError, UnknownDoctrineError
 from openschedule.core.feasibility import feasibility_report
 from openschedule.core.hints import apply_session_hints
+from openschedule.core.placement import suggest_placements
 from openschedule.core.policy import derive_policy
 from openschedule.core.types import (
     AvailabilityWindow,
@@ -61,6 +63,7 @@ from openschedule.core.types import (
     WeeklyTarget,
     WeeklyTargetExceededIssue,
 )
+from openschedule.core.validate import validate_plan
 from openschedule.core.weekly_targets import derive_weekly_targets
 
 __all__ = [
@@ -113,6 +116,7 @@ __all__ = [
     "WeeklyTarget",
     "WeeklyTargetExceededIssue",
     "apply_session_hints",
+    "check_block",
     "compute_availability_windows",
     "derive_policy",
     "derive_weekly_targets",
@@ -121,5 +125,7 @@ __all__ = [
     "feasibility_report",
     "get_doctrine",
     "list_doctrines",
+    "suggest_placements",
     "time",
+    "validate_plan",
 ]
