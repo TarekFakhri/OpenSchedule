@@ -1,0 +1,31 @@
+# Build / env
+.venv/
+.python-version.local
+dist/
+build/
+*.egg-info/
+
+# Editor
+.vscode/
+.cursor/
+.idea/
+.DS_Store
+
+# Tests / cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.hypothesis/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Local docs / scratch
+CLAUDE.legacy.md
+.private_docs/
+scratch/
