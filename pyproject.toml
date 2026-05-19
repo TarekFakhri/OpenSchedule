@@ -85,6 +85,8 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PLR2004", "S101"]
+# Pydantic v2 needs runtime annotations for field types; TC* false-positives.
+"src/openschedule/core/types.py" = ["TC001", "TC003"]
 
 [tool.ruff.format]
 quote-style = "double"
