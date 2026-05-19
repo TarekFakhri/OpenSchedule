@@ -6,8 +6,12 @@ no logic of their own.
 """
 
 from openschedule.core import time
+from openschedule.core.describe import describe_policy
+from openschedule.core.discovery import describe_doctrine, list_doctrines
 from openschedule.core.doctrines import DOCTRINES, get_doctrine
 from openschedule.core.errors import OpenScheduleError, UnknownDoctrineError
+from openschedule.core.hints import apply_session_hints
+from openschedule.core.policy import derive_policy
 from openschedule.core.types import (
     AvailabilityWindow,
     BedtimeViolationIssue,
@@ -55,6 +59,7 @@ from openschedule.core.types import (
     WeeklyTarget,
     WeeklyTargetExceededIssue,
 )
+from openschedule.core.weekly_targets import derive_weekly_targets
 
 __all__ = [
     "DOCTRINES",
@@ -105,6 +110,12 @@ __all__ = [
     "WeekendCapIssue",
     "WeeklyTarget",
     "WeeklyTargetExceededIssue",
+    "apply_session_hints",
+    "derive_policy",
+    "derive_weekly_targets",
+    "describe_doctrine",
+    "describe_policy",
     "get_doctrine",
+    "list_doctrines",
     "time",
 ]
