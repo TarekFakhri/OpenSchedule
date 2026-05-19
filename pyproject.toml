@@ -92,6 +92,8 @@ ignore = [
 # FastAPI introspects type hints at runtime for request models / OpenAPI.
 "src/openschedule/api/app.py" = ["TC001", "TC003"]
 "src/openschedule/api/schemas.py" = ["TC001", "TC003"]
+# Typer introspects argument annotations at runtime for type conversion.
+"src/openschedule/cli/main.py" = ["TC001", "TC003"]
 
 [tool.ruff.format]
 quote-style = "double"
