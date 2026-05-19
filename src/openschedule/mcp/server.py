@@ -1,0 +1,160 @@
+"""MCP server exposing OpenSchedule primitives as tools.
+
+Each tool is a thin wrapper that calls into ``openschedule.core``. There
+is no logic here — adding a primitive means adding a function decorated
+with ``@app.tool()`` whose body is one or two lines.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from mcp.server.fastmcp import FastMCP
+
+from openschedule import core
+from openschedule.core.types import (
+    AvailabilityWindow,
+    BusyWindow,
+    CheckResult,
+    Doctrine,
+    DoctrineName,
+    DoctrineSummary,
+    FeasibilityReport,
+    Plan,
+    Policy,
+    PolicyOverrides,
+    PolicySummary,
+    RankedSlot,
+    ScheduleBlock,
+    Task,
+    TimeRange,
+    ValidationResult,
+    WeeklyTarget,
+)
+
+INSTRUCTIONS = """\
+OpenSchedule primitives for agentic schedulers. All tools are pure: same
+inputs always produce the same outputs, no I/O, no clock reads. Switch
+on the `code` field of every issue or reason — never parse strings.
+
+Typical flow:
+1. list_doctrines / describe_doctrine to pick a philosophy.
+2. derive_weekly_targets (optional) and apply_session_hints to enrich tasks.
+3. derive_policy to project the doctrine + overrides into a Policy.
+4. compute_availability_windows to get free time, then feasibility_report
+   to confirm the request fits.
+5. suggest_placements per task; check_block before committing each.
+6. validate_plan on the final draft. valid==True means no error-severity
+   issues; warnings still merit attention.
+"""
+
+
+def build_server() -> FastMCP[None]:
+    """Construct the FastMCP app with every primitive registered.
+
+    Kept as a factory so tests can build their own instances without
+    starting a transport.
+    """
+    app: FastMCP[None] = FastMCP(name="openschedule", instructions=INSTRUCTIONS)
+
+    @app.tool()
+    def list_doctrines() -> tuple[DoctrineSummary, ...]:
+        """List the available scheduling doctrines."""
+        return core.list_doctrines()
+
+    @app.tool()
+    def describe_doctrine(name: DoctrineName) -> Doctrine:
+        """Return the full Doctrine record for ``name``."""
+        return core.describe_doctrine(name)
+
+    @app.tool()
+    def derive_weekly_targets(tasks: Sequence[Task]) -> tuple[WeeklyTarget, ...]:
+        """Roll up per-task minute requests into per-category weekly targets."""
+        return core.derive_weekly_targets(tasks)
+
+    @app.tool()
+    def derive_policy(
+        timezone: str,
+        doctrine: DoctrineName = "default",
+        overrides: PolicyOverrides | None = None,
+        range: TimeRange | None = None,
+    ) -> Policy:
+        """Project a doctrine plus optional sparse overrides into a Policy."""
+        return core.derive_policy(
+            timezone=timezone, doctrine=doctrine, overrides=overrides, range=range
+        )
+
+    @app.tool()
+    def apply_session_hints(
+        tasks: Sequence[Task],
+        doctrine: DoctrineName = "default",
+    ) -> tuple[Task, ...]:
+        """Fill in min/max/preferred block fields from doctrine defaults."""
+        return core.apply_session_hints(tasks, doctrine=doctrine)
+
+    @app.tool()
+    def compute_availability_windows(
+        busy: Sequence[BusyWindow],
+        range: TimeRange,
+        policy: Policy,
+    ) -> tuple[AvailabilityWindow, ...]:
+        """Return annotated free intervals inside ``range``."""
+        return core.compute_availability_windows(busy, range, policy)
+
+    @app.tool()
+    def feasibility_report(
+        tasks: Sequence[Task],
+        availability: Sequence[AvailabilityWindow],
+        policy: Policy,
+    ) -> FeasibilityReport:
+        """Up-front go/no-go report on whether tasks fit in availability."""
+        return core.feasibility_report(tasks, availability, policy)
+
+    @app.tool()
+    def suggest_placements(
+        task: Task,
+        availability: Sequence[AvailabilityWindow],
+        policy: Policy,
+        current_plan: Plan | None = None,
+        limit: int = 10,
+    ) -> tuple[RankedSlot, ...]:
+        """Rank candidate slots for a single task."""
+        return core.suggest_placements(
+            task, availability, policy, current_plan=current_plan, limit=limit
+        )
+
+    @app.tool()
+    def check_block(
+        candidate: ScheduleBlock,
+        current_plan: Plan,
+        busy: Sequence[BusyWindow],
+        policy: Policy,
+        tasks: Sequence[Task] = (),
+        availability: Sequence[AvailabilityWindow] = (),
+    ) -> CheckResult:
+        """Pre-flight check for a single candidate block."""
+        return core.check_block(
+            candidate=candidate,
+            current_plan=current_plan,
+            busy=busy,
+            policy=policy,
+            tasks=tasks,
+            availability=availability,
+        )
+
+    @app.tool()
+    def validate_plan(
+        plan: Plan,
+        busy: Sequence[BusyWindow],
+        policy: Policy,
+        tasks: Sequence[Task],
+    ) -> ValidationResult:
+        """Validate a draft plan and return structured issues + coverage."""
+        return core.validate_plan(plan, busy, policy, tasks)
+
+    @app.tool()
+    def describe_policy(policy: Policy) -> PolicySummary:
+        """Return a structured human-readable summary of a Policy."""
+        return core.describe_policy(policy)
+
+    return app
