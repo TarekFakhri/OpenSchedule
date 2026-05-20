@@ -124,6 +124,7 @@ class Task(_Frozen):
     desired_total_minutes: int | None = Field(default=None, gt=0)
     desired_occurrences: int | None = Field(default=None, gt=0)
     preference: SchedulingPreference | None = None
+    depends_on: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
 
     @field_validator("deadline", "earliest_start", "latest_end")
@@ -530,6 +531,14 @@ class DeadlineMissedIssue(_ValidationIssueBase):
         return _require_tzaware(value)
 
 
+class PrereqViolationIssue(_ValidationIssueBase):
+    code: Literal["prereq_violation"] = "prereq_violation"
+    task_id: str
+    block_id: str
+    prereq_task_id: str
+    reason: Literal["prereq_unscheduled", "prereq_after_block"]
+
+
 ValidationIssue = Annotated[
     OverlapIssue
     | BusyConflictIssue
@@ -540,7 +549,8 @@ ValidationIssue = Annotated[
     | WeeklyTargetExceededIssue
     | UnknownCategoryIssue
     | TaskUncoveredIssue
-    | DeadlineMissedIssue,
+    | DeadlineMissedIssue
+    | PrereqViolationIssue,
     Field(discriminator="code"),
 ]
 

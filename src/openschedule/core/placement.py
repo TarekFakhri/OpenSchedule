@@ -20,6 +20,7 @@ if TYPE_CHECKING:
         AvailabilityWindow,
         Plan,
         Policy,
+        ScheduleBlock,
         SchedulingPreference,
         Task,
     )
@@ -59,10 +60,17 @@ def suggest_placements(
 
     blocks_in_plan = current_plan.blocks if current_plan is not None else ()
     block_intervals: list[Interval] = [(b.start, b.end) for b in blocks_in_plan]
+    earliest_after_prereqs = _earliest_start_after_prereqs(task, blocks_in_plan)
 
     candidates: list[RankedSlot] = []
     for window in availability:
-        slot = _placement_for(task, window, policy, block_intervals)
+        slot = _placement_for(
+            task,
+            window,
+            policy,
+            block_intervals,
+            earliest_after_prereqs=earliest_after_prereqs,
+        )
         if slot is not None:
             candidates.append(slot)
 
@@ -117,11 +125,12 @@ def _doctrine_preferred(policy: Policy) -> int:
     return 60
 
 
-def _placement_for(
+def _placement_for(  # noqa: PLR0911 - filter chain reads better as flat returns
     task: Task,
     window: AvailabilityWindow,
     policy: Policy,
     blocks: list[Interval],
+    earliest_after_prereqs: datetime | None = None,
 ) -> RankedSlot | None:
     min_block = _effective_min_block(task, policy)
     preferred = _effective_preferred_block(task, policy)
@@ -134,17 +143,25 @@ def _placement_for(
         return None
     if task.latest_end is not None and window.start >= task.latest_end:
         return None
+    if earliest_after_prereqs is not None and window.end <= earliest_after_prereqs:
+        return None
     if _window_overlaps_existing_block(window, blocks):
         return None
 
-    duration = min(window.duration_minutes, max(preferred, min_block))
-    end = window.start + _minutes(duration)
+    start = window.start
+    if earliest_after_prereqs is not None and earliest_after_prereqs > start:
+        start = earliest_after_prereqs
+    available_minutes = int((window.end - start).total_seconds() // 60)
+    if available_minutes < min_block:
+        return None
+    duration = min(available_minutes, max(preferred, min_block))
+    end = start + _minutes(duration)
 
     reasons = _explain(task, window, policy, preferred=preferred, duration=duration)
     score = _score(reasons)
 
     return RankedSlot(
-        start=window.start,
+        start=start,
         end=end,
         duration_minutes=duration,
         score=score,
@@ -158,6 +175,34 @@ def _window_overlaps_existing_block(
     blocks: list[Interval],
 ) -> bool:
     return any(window.start < b_end and b_start < window.end for b_start, b_end in blocks)
+
+
+def _earliest_start_after_prereqs(
+    task: Task,
+    blocks_in_plan: tuple[ScheduleBlock, ...],
+) -> datetime | None:
+    """Return the earliest acceptable start time for ``task`` given that
+    every prereq's last scheduled block must end first.
+
+    Returns ``None`` if the task has no prereqs. Returns the maximum
+    block.end across all matching prereqs that *do* have a block. If a
+    prereq has no scheduled block, that's a different issue (validate_plan
+    will report ``prereq_unscheduled``); we don't filter all windows here
+    just because of it — letting a placement happen in parallel with an
+    unscheduled prereq is at least sometimes the right move.
+    """
+    if not task.depends_on:
+        return None
+    prereqs = set(task.depends_on)
+    last_end_by_id: dict[str, datetime] = {}
+    for block in blocks_in_plan:
+        if block.task_id in prereqs:
+            prev = last_end_by_id.get(block.task_id)
+            if prev is None or block.end > prev:
+                last_end_by_id[block.task_id] = block.end
+    if not last_end_by_id:
+        return None
+    return max(last_end_by_id.values())
 
 
 def _explain(

@@ -122,6 +122,12 @@ carries `score` ∈ [0, 1] and the `PlacementReason` codes that contributed.
 `window_id` correlates each slot back to the source `AvailabilityWindow`,
 so the agent can explain or override the ranking with confidence.
 
+If `task.depends_on` is set and `current_plan` already contains blocks for
+those prereqs, suggest_placements filters out slots that would start
+before the latest prereq block ends. If a prereq has no block in the
+current plan, suggest_placements doesn't filter on it — `validate_plan`
+will catch the missing prereq later.
+
 ---
 
 ## `check_block(candidate, current_plan, busy, policy, tasks=(), availability=()) -> CheckResult`
@@ -152,6 +158,7 @@ structured `ValidationIssue`.
 | `unknown_category` | warn | block category not referenced by tasks/hints/targets |
 | `task_uncovered` | info | task with `desired_*` minutes not fully scheduled |
 | `deadline_missed` | error | a block ends after its task's deadline |
+| `prereq_violation` | error | a block starts before a prereq task's last block ends, or a prereq has no scheduled block |
 
 `ValidationResult.valid` is true iff no issue has severity `error`.
 `coverage` is one `TaskCoverage` per task (`scheduled_minutes`,

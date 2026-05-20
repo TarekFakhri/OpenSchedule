@@ -22,6 +22,7 @@ from openschedule.core.types import (
     DeadlineMissedIssue,
     OverlapIssue,
     OversizedBlockIssue,
+    PrereqViolationIssue,
     ShortBreakIssue,
     TaskCoverage,
     TaskUncoveredIssue,
@@ -33,6 +34,7 @@ from openschedule.core.types import (
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from datetime import datetime
 
     from openschedule.core.types import (
         BusyWindow,
@@ -64,6 +66,7 @@ def validate_plan(
     coverage = tuple(_coverage(plan.blocks, task) for task in tasks)
     issues.extend(_task_uncovered_issues(coverage))
     issues.extend(_deadline_missed_issues(plan.blocks, tasks))
+    issues.extend(_prereq_violation_issues(plan.blocks, tasks))
 
     valid = not any(issue.severity == "error" for issue in issues)
     return ValidationResult(valid=valid, issues=tuple(issues), coverage=coverage)
@@ -396,3 +399,72 @@ def _requested_minutes(task: Task) -> int:
     if task.desired_occurrences is not None and task.estimated_minutes is not None:
         return task.desired_occurrences * task.estimated_minutes
     return task.estimated_minutes or 0
+
+
+def _prereq_violation_issues(
+    blocks: Sequence[ScheduleBlock],
+    tasks: Sequence[Task],
+) -> list[ValidationIssue]:
+    """Each block linked to a task with prereqs must start at or after every
+    prereq task's last scheduled block ends.
+
+    A task with prereqs but no scheduled block is not itself a violation
+    (that surfaces as ``task_uncovered``). The violation fires when a
+    *dependent* block lands before its prereqs finish.
+    """
+    by_id = {t.id: t for t in tasks}
+    last_end_by_task_id: dict[str, datetime] = {}
+    for block in blocks:
+        if block.task_id is None:
+            continue
+        prev = last_end_by_task_id.get(block.task_id)
+        if prev is None or block.end > prev:
+            last_end_by_task_id[block.task_id] = block.end
+
+    issues: list[ValidationIssue] = []
+    for block in blocks:
+        if block.task_id is None:
+            continue
+        task = by_id.get(block.task_id)
+        if task is None or not task.depends_on:
+            continue
+        for prereq_id in task.depends_on:
+            prereq_end = last_end_by_task_id.get(prereq_id)
+            if prereq_end is None:
+                issues.append(
+                    PrereqViolationIssue(
+                        severity="error",
+                        details=(
+                            f"Block {block.id!r} for task {task.id!r} has prereq "
+                            f"{prereq_id!r}, which has no scheduled block."
+                        ),
+                        suggested_fix=(
+                            f"Schedule a block for task {prereq_id!r} before this one, "
+                            "or drop the prereq."
+                        ),
+                        task_id=task.id,
+                        block_id=block.id,
+                        prereq_task_id=prereq_id,
+                        reason="prereq_unscheduled",
+                    )
+                )
+                continue
+            if block.start < prereq_end:
+                issues.append(
+                    PrereqViolationIssue(
+                        severity="error",
+                        details=(
+                            f"Block {block.id!r} for task {task.id!r} starts "
+                            f"{block.start.isoformat()}, before prereq {prereq_id!r} "
+                            f"ends {prereq_end.isoformat()}."
+                        ),
+                        suggested_fix=(
+                            f"Move {block.id!r} to start at or after {prereq_end.isoformat()}."
+                        ),
+                        task_id=task.id,
+                        block_id=block.id,
+                        prereq_task_id=prereq_id,
+                        reason="prereq_after_block",
+                    )
+                )
+    return issues
