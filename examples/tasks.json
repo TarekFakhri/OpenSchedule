@@ -1,0 +1,35 @@
+{
+  "tasks": [
+    {
+      "id": "piano-warmup",
+      "title": "Piano warmup set",
+      "category": "Piano",
+      "desired_total_minutes": 180,
+      "priority": "high",
+      "splittable": true
+    },
+    {
+      "id": "system-design-doc",
+      "title": "Draft the garden layout plan",
+      "category": "Spanish",
+      "estimated_minutes": 120,
+      "priority": "critical",
+      "deadline": "2026-05-29T17:00:00-04:00"
+    },
+    {
+      "id": "ml-paper",
+      "title": "Read MoE survey paper",
+      "category": "Chess",
+      "estimated_minutes": 90,
+      "priority": "medium"
+    },
+    {
+      "id": "gym",
+      "title": "Strength training",
+      "category": "Gym",
+      "desired_occurrences": 3,
+      "estimated_minutes": 60,
+      "preference": "morning"
+    }
+  ]
+}
