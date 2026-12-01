@@ -3,7 +3,9 @@ available time."""
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
 
 from openschedule.core.tasks import requested_minutes
 from openschedule.core.types import (
@@ -18,7 +20,7 @@ from openschedule.core.types import (
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from datetime import datetime
+    from datetime import date, datetime
 
     from openschedule.core.types import (
         AvailabilityWindow,
@@ -34,7 +36,9 @@ def feasibility_report(
     policy: Policy,
 ) -> FeasibilityReport:
     """Return a structured report on whether the given tasks can fit
-    into the given availability under the given policy."""
+    into the given availability under the given policy. Weekend time counts
+    only as far as the policy allows weekend work."""
+    availability = _within_weekend_rules(availability, policy)
     requested_total = sum(requested_minutes(task) for task in tasks)
     available_total = sum(window.duration_minutes for window in availability)
     gap = requested_total - available_total
@@ -65,6 +69,32 @@ def feasibility_report(
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _within_weekend_rules(
+    availability: Sequence[AvailabilityWindow], policy: Policy
+) -> list[AvailabilityWindow]:
+    """Drop or trim weekend windows to what the policy lets the user work."""
+    if policy.weekend_work_allowed and policy.max_weekend_minutes_per_day is None:
+        return list(availability)
+    cap = policy.max_weekend_minutes_per_day if policy.weekend_work_allowed else 0
+    tz = ZoneInfo(policy.timezone)
+    left: dict[date, int] = {}
+    usable: list[AvailabilityWindow] = []
+    for window in sorted(availability, key=lambda w: w.start):
+        if not window.is_weekend:
+            usable.append(window)
+            continue
+        day = window.start.astimezone(tz).date()
+        room = left.setdefault(day, cap or 0)
+        minutes = min(window.duration_minutes, room)
+        left[day] = room - minutes
+        if minutes == window.duration_minutes:
+            usable.append(window)
+        elif minutes > 0:
+            end = window.start + timedelta(minutes=minutes)
+            usable.append(window.model_copy(update={"end": end, "duration_minutes": minutes}))
+    return usable
 
 
 def _min_block_for(task: Task) -> int:

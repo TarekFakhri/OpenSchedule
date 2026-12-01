@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from openschedule.core.availability import compute_availability_windows
 from openschedule.core.feasibility import feasibility_report
+from openschedule.core.planner import plan_schedule
 from openschedule.core.policy import derive_policy
 from openschedule.core.types import (
     BusyWindow,
@@ -117,3 +118,33 @@ def test_per_task_fitting_window_count() -> None:
     report = feasibility_report(tasks, windows, POLICY)
     # All 7 days' windows fit a 60-minute task.
     assert report.per_task[0].fitting_window_count >= 7
+
+
+def test_weekend_time_does_not_count_when_weekend_work_is_off() -> None:
+    policy = derive_policy(timezone="America/New_York", doctrine="deep_work")
+    windows = compute_availability_windows([], WEEK, policy)
+    weekdays = sum(w.duration_minutes for w in windows if not w.is_weekend)
+    report = feasibility_report(
+        [Task(id="t", title="x", estimated_minutes=weekdays + 60, splittable=True)], windows, policy
+    )
+    assert report.available_minutes == weekdays
+    assert not report.feasible
+
+
+def test_weekend_cap_limits_counted_time() -> None:
+    policy = derive_policy(
+        timezone="America/New_York", overrides=PolicyOverrides(max_weekend_minutes_per_day=120)
+    )
+    windows = compute_availability_windows([], WEEK, policy)
+    weekdays = sum(w.duration_minutes for w in windows if not w.is_weekend)
+    assert feasibility_report([], windows, policy).available_minutes == weekdays + 2 * 120
+
+
+def test_feasibility_agrees_with_placement_on_weekends() -> None:
+    policy = derive_policy(timezone="America/New_York", doctrine="deep_work")
+    windows = compute_availability_windows([], WEEK, policy)
+    weekdays = sum(w.duration_minutes for w in windows if not w.is_weekend)
+    task = Task(id="t", title="x", estimated_minutes=weekdays + 60, splittable=True)
+    result = plan_schedule([task], [], WEEK, "America/New_York", doctrine="deep_work")
+    assert not result.feasibility.feasible
+    assert [u.task_id for u in result.unplaced] == ["t"]
