@@ -1,57 +1,52 @@
-"""MCP server exposing OpenSchedule primitives as tools.
+"""MCP server: the agent-facing surface of OpenSchedule.
 
-Each tool is a thin wrapper that calls into ``openschedule.core``. There
-is no logic here; adding a primitive means adding a function decorated
-with ``@app.tool()`` whose body is one or two lines.
+Agents get two tools, plan and validate, because every round trip costs
+them tokens and latency. The finer-grained primitives stay available from
+Python, REST, and the CLI.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import datetime
 
 from mcp.server.fastmcp import FastMCP
 
 from openschedule import core
 from openschedule.core.types import (
-    AvailabilityWindow,
     BusyWindow,
-    CheckResult,
-    Doctrine,
     DoctrineName,
-    DoctrineSummary,
-    FeasibilityReport,
     Plan,
     Policy,
     PolicyOverrides,
-    PolicySummary,
-    RankedSlot,
     ScheduleBlock,
-    ScheduleContext,
     ScheduleResult,
     Task,
     TimeRange,
     ValidationResult,
-    WeeklyTarget,
 )
 
 INSTRUCTIONS = """\
-Deterministic scheduling. Every tool is pure: no I/O, no clock reads. Switch
-on the `code` or `reason` field of results; never parse strings.
+Deterministic scheduling: no I/O, no clock reads. Switch on the `code` or `reason` field of
+results; never parse strings.
 
-1. plan_schedule with the user's tasks, busy windows from their calendar, the
-   planning range, their timezone, and a doctrine. Write plan.blocks to the
-   calendar. Relay each unplaced task's suggested_fix and let the user decide.
-2. To revise, call plan_schedule again with the updated tasks and calendar,
-   passing blocks that already happened or the user pinned as fixed_blocks.
-3. validate_plan checks a plan edited by hand.
-
-prepare_schedule, suggest_placements, and check_block give block-by-block
-control when a plan needs hand-tuning.
+1. Call plan_schedule with the user's tasks, the busy windows on their calendar, the
+   planning range, their timezone, now, and a doctrine. Pass an earlier plan's blocks as
+   movable_blocks and blocks that must stay as fixed_blocks.
+2. Apply the result to the calendar: delete changes.removed, create changes.added.
+3. Relay each unplaced task's suggested_fix and let the user decide.
+4. validate_plan checks a plan edited by hand, using the policy plan_schedule returned.
 """
+
+_PLAN_DESCRIPTION = (
+    "Place every task and return the plan, the calendar changes, what didn't fit, and its "
+    "validation. Doctrines:\n"
+    + "\n".join(f"- {d.name}: {d.one_liner}" for d in core.list_doctrines())
+)
 
 
 def build_server(*, host: str = "127.0.0.1", stateless: bool = False) -> FastMCP[None]:
-    """Construct the FastMCP app with every primitive registered.
+    """Construct the FastMCP app with the agent-facing tools registered.
 
     ``host`` is the HTTP bind; loopback enables DNS-rebinding protection.
     ``stateless`` serves each HTTP request independently with a JSON body,
@@ -65,73 +60,18 @@ def build_server(*, host: str = "127.0.0.1", stateless: bool = False) -> FastMCP
         json_response=stateless,
     )
 
-    @app.tool()
-    def list_doctrines() -> tuple[DoctrineSummary, ...]:
-        """List the available scheduling doctrines."""
-        return core.list_doctrines()
-
-    @app.tool()
-    def describe_doctrine(name: DoctrineName) -> Doctrine:
-        """Return the full Doctrine record for ``name``."""
-        return core.describe_doctrine(name)
-
-    @app.tool()
-    def derive_weekly_targets(tasks: Sequence[Task]) -> tuple[WeeklyTarget, ...]:
-        """Roll up per-task minute requests into per-category weekly targets."""
-        return core.derive_weekly_targets(tasks)
-
-    @app.tool()
-    def derive_policy(
-        timezone: str,
-        doctrine: DoctrineName = "default",
-        overrides: PolicyOverrides | None = None,
-        range: TimeRange | None = None,
-    ) -> Policy:
-        """Project a doctrine plus optional sparse overrides into a Policy."""
-        return core.derive_policy(
-            timezone=timezone, doctrine=doctrine, overrides=overrides, range=range
-        )
-
-    @app.tool()
-    def apply_session_hints(
-        tasks: Sequence[Task],
-        doctrine: DoctrineName = "default",
-    ) -> tuple[Task, ...]:
-        """Fill in min/max/preferred block fields from doctrine defaults."""
-        return core.apply_session_hints(tasks, doctrine=doctrine)
-
-    @app.tool()
-    def compute_availability_windows(
-        busy: Sequence[BusyWindow],
-        range: TimeRange,
-        policy: Policy,
-    ) -> tuple[AvailabilityWindow, ...]:
-        """Return annotated free intervals inside ``range``."""
-        return core.compute_availability_windows(busy, range, policy)
-
-    @app.tool()
-    def feasibility_report(
-        tasks: Sequence[Task],
-        availability: Sequence[AvailabilityWindow],
-        policy: Policy,
-    ) -> FeasibilityReport:
-        """Up-front go/no-go report on whether tasks fit in availability."""
-        return core.feasibility_report(tasks, availability, policy)
-
-    @app.tool()
+    @app.tool(description=_PLAN_DESCRIPTION)
     def plan_schedule(
         tasks: Sequence[Task],
         busy: Sequence[BusyWindow],
         range: TimeRange,
         timezone: str,
+        now: datetime | None = None,
         doctrine: DoctrineName = "default",
         overrides: PolicyOverrides | None = None,
         fixed_blocks: Sequence[ScheduleBlock] = (),
+        movable_blocks: Sequence[ScheduleBlock] = (),
     ) -> ScheduleResult:
-        """Place every task into a complete, validated plan. Returns the plan,
-        tasks that didn't fit with a reason and suggested fix, the
-        feasibility report, and validation. Pass blocks that already
-        happened or are pinned as fixed_blocks."""
         return core.plan_schedule(
             tasks,
             busy,
@@ -140,53 +80,8 @@ def build_server(*, host: str = "127.0.0.1", stateless: bool = False) -> FastMCP
             doctrine=doctrine,
             overrides=overrides,
             fixed_blocks=fixed_blocks,
-        )
-
-    @app.tool()
-    def prepare_schedule(
-        tasks: Sequence[Task],
-        busy: Sequence[BusyWindow],
-        range: TimeRange,
-        timezone: str,
-        doctrine: DoctrineName = "default",
-        overrides: PolicyOverrides | None = None,
-    ) -> ScheduleContext:
-        """Derive policy, apply session hints, compute availability, and
-        report feasibility in one call."""
-        return core.prepare_schedule(
-            tasks, busy, range, timezone, doctrine=doctrine, overrides=overrides
-        )
-
-    @app.tool()
-    def suggest_placements(
-        task: Task,
-        availability: Sequence[AvailabilityWindow],
-        policy: Policy,
-        current_plan: Plan | None = None,
-        limit: int = 10,
-    ) -> tuple[RankedSlot, ...]:
-        """Rank candidate slots for a single task."""
-        return core.suggest_placements(
-            task, availability, policy, current_plan=current_plan, limit=limit
-        )
-
-    @app.tool()
-    def check_block(
-        candidate: ScheduleBlock,
-        current_plan: Plan,
-        busy: Sequence[BusyWindow],
-        policy: Policy,
-        tasks: Sequence[Task] = (),
-        availability: Sequence[AvailabilityWindow] = (),
-    ) -> CheckResult:
-        """Pre-flight check for a single candidate block."""
-        return core.check_block(
-            candidate=candidate,
-            current_plan=current_plan,
-            busy=busy,
-            policy=policy,
-            tasks=tasks,
-            availability=availability,
+            movable_blocks=movable_blocks,
+            now=now,
         )
 
     @app.tool()
@@ -196,12 +91,8 @@ def build_server(*, host: str = "127.0.0.1", stateless: bool = False) -> FastMCP
         policy: Policy,
         tasks: Sequence[Task],
     ) -> ValidationResult:
-        """Validate a draft plan and return structured issues + coverage."""
+        """Check a plan against the calendar and policy. Never raises; every problem is a
+        structured issue with a code, severity, and suggested fix."""
         return core.validate_plan(plan, busy, policy, tasks)
-
-    @app.tool()
-    def describe_policy(policy: Policy) -> PolicySummary:
-        """Return a structured human-readable summary of a Policy."""
-        return core.describe_policy(policy)
 
     return app

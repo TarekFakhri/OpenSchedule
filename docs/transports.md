@@ -2,8 +2,10 @@
 
 MCP, REST, CLI, and the Python library all call the same `core/` and
 share the same pydantic JSON shapes, so a payload written for one works
-in the others. Every primitive in [`primitives.md`](primitives.md) is
-exposed under the same name.
+in the others. REST and the CLI expose every primitive in
+[`primitives.md`](primitives.md) under the same name. MCP exposes only
+`plan_schedule` and `validate_plan`, since every tool an agent sees costs
+it tokens on every call.
 
 ## MCP
 
@@ -51,12 +53,12 @@ refuses to start without a key.
 
 ### Typical agent flow
 
-1. Read tasks from the user and busy windows from their calendar MCP.
-2. `plan_schedule` returns a complete plan plus any tasks that didn't
-   fit, each with a reason and suggested fix to raise with the user.
-3. Write events through the calendar MCP.
-4. To revise, call `plan_schedule` again with the updated inputs,
-   passing blocks that already happened as `fixed_blocks`.
+1. Read tasks from the user and the calendar from their calendar MCP.
+2. Call `plan_schedule` with `now`, other events as `busy`, and the
+   agent's earlier blocks as `movable_blocks`.
+3. Apply `changes` through the calendar MCP: delete `removed`, create
+   `added`.
+4. Relay each unplaced task's `suggested_fix` to the user.
 
 OpenSchedule never touches the calendar itself.
 

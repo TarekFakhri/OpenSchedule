@@ -8,7 +8,6 @@ layer and the primitive layer.
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
@@ -17,9 +16,7 @@ import pytest
 
 from openschedule import core
 from openschedule.core.types import (
-    BusyWindow,
     Plan,
-    PolicyOverrides,
     ScheduleBlock,
     Task,
     TimeRange,
@@ -50,24 +47,14 @@ def server() -> FastMCP[None]:
 # ---------------------------------------------------------------------------
 
 
-async def test_lists_all_primitive_tools(server: FastMCP[None]) -> None:
-    tools = await server.list_tools()
-    names = {tool.name for tool in tools}
-    assert names == {
-        "list_doctrines",
-        "describe_doctrine",
-        "derive_weekly_targets",
-        "derive_policy",
-        "apply_session_hints",
-        "compute_availability_windows",
-        "feasibility_report",
-        "plan_schedule",
-        "prepare_schedule",
-        "suggest_placements",
-        "check_block",
-        "validate_plan",
-        "describe_policy",
-    }
+async def test_exposes_only_the_agent_facing_tools(server: FastMCP[None]) -> None:
+    assert {tool.name for tool in await server.list_tools()} == {"plan_schedule", "validate_plan"}
+
+
+async def test_plan_description_lists_every_doctrine(server: FastMCP[None]) -> None:
+    tools = {tool.name: tool for tool in await server.list_tools()}
+    description = tools["plan_schedule"].description or ""
+    assert all(f"- {d.name}:" in description for d in core.list_doctrines())
 
 
 async def test_each_tool_has_input_and_output_schema(server: FastMCP[None]) -> None:
@@ -87,10 +74,21 @@ async def _call(server: FastMCP[None], name: str, args: dict[str, Any]) -> Any:
     return structured
 
 
-async def test_list_doctrines_matches_core(server: FastMCP[None]) -> None:
-    via_mcp = await _call(server, "list_doctrines", {})
-    via_core = json.loads(json.dumps([d.model_dump() for d in core.list_doctrines()]))
-    assert via_mcp["result"] == via_core
+async def test_plan_schedule_replans_from_now(server: FastMCP[None]) -> None:
+    tasks = [Task(id="t1", title="x", estimated_minutes=60)]
+    earlier = ScheduleBlock(
+        id="t1-1", title="x", task_id="t1", start=_at(2026, 5, 27, 9), end=_at(2026, 5, 27, 10)
+    )
+    args = {
+        "tasks": [t.model_dump(mode="json") for t in tasks],
+        "busy": [],
+        "range": WEEK.model_dump(mode="json"),
+        "timezone": "America/New_York",
+        "now": _at(2026, 5, 26, 12).isoformat(),
+        "movable_blocks": [earlier.model_dump(mode="json")],
+    }
+    via_mcp = await _call(server, "plan_schedule", args)
+    assert via_mcp["changes"] == {"kept": ["t1-1"], "removed": [], "added": []}
 
 
 async def test_plan_schedule_matches_core(server: FastMCP[None]) -> None:
@@ -104,42 +102,6 @@ async def test_plan_schedule_matches_core(server: FastMCP[None]) -> None:
     via_mcp = await _call(server, "plan_schedule", args)
     via_core = core.plan_schedule(tasks, [], WEEK, "America/New_York")
     assert via_mcp == via_core.model_dump(mode="json")
-
-
-async def test_prepare_schedule_matches_core(server: FastMCP[None]) -> None:
-    tasks = [Task(id="t1", title="x", estimated_minutes=60)]
-    args = {
-        "tasks": [t.model_dump(mode="json") for t in tasks],
-        "busy": [],
-        "range": WEEK.model_dump(mode="json"),
-        "timezone": "America/New_York",
-        "doctrine": "pomodoro",
-    }
-    via_mcp = await _call(server, "prepare_schedule", args)
-    via_core = core.prepare_schedule(tasks, [], WEEK, "America/New_York", doctrine="pomodoro")
-    assert via_mcp == via_core.model_dump(mode="json")
-
-
-async def test_derive_policy_matches_core(server: FastMCP[None]) -> None:
-    args = {"timezone": "America/New_York", "doctrine": "deep_work"}
-    via_mcp = await _call(server, "derive_policy", args)
-    via_core = json.loads(
-        core.derive_policy(timezone="America/New_York", doctrine="deep_work").model_dump_json()
-    )
-    assert via_mcp == via_core
-
-
-async def test_compute_availability_windows_matches_core(server: FastMCP[None]) -> None:
-    busy = [BusyWindow(start=_at(2026, 5, 25, 12), end=_at(2026, 5, 25, 13))]
-    args = {
-        "busy": [b.model_dump(mode="json") for b in busy],
-        "range": WEEK.model_dump(mode="json"),
-        "policy": POLICY.model_dump(mode="json"),
-    }
-    via_mcp = await _call(server, "compute_availability_windows", args)
-    via_core_value = core.compute_availability_windows(busy, WEEK, POLICY)
-    via_core = json.loads(json.dumps([w.model_dump(mode="json") for w in via_core_value]))
-    assert via_mcp["result"] == via_core
 
 
 async def test_validate_plan_round_trips_discriminated_union(server: FastMCP[None]) -> None:
@@ -168,41 +130,3 @@ async def test_validate_plan_round_trips_discriminated_union(server: FastMCP[Non
     assert via_mcp["valid"] is False
     codes = {issue["code"] for issue in via_mcp["issues"]}
     assert "overlap" in codes
-
-
-async def test_describe_doctrine_rejects_unknown_at_validation(server: FastMCP[None]) -> None:
-    # The doctrine name is a Literal, so pydantic rejects unknown values
-    # before they reach the tool body. This is a stronger guarantee than
-    # the runtime UnknownDoctrineError our core raises.
-    with pytest.raises(Exception, match="literal_error"):
-        await _call(server, "describe_doctrine", {"name": "bogus"})
-
-
-async def test_apply_session_hints_round_trip(server: FastMCP[None]) -> None:
-    task = Task(id="t1", title="Piano warm-up", category="Piano")
-    args = {"tasks": [task.model_dump(mode="json")], "doctrine": "pomodoro"}
-    via_mcp = await _call(server, "apply_session_hints", args)
-    enriched = core.apply_session_hints([task], doctrine="pomodoro")
-    via_core = json.loads(json.dumps([t.model_dump(mode="json") for t in enriched]))
-    assert via_mcp["result"] == via_core
-
-
-async def test_derive_weekly_targets_matches_core(server: FastMCP[None]) -> None:
-    tasks = [
-        Task(id="t1", title="x", category="Piano", desired_total_minutes=120),
-    ]
-    args = {"tasks": [t.model_dump(mode="json") for t in tasks]}
-    via_mcp = await _call(server, "derive_weekly_targets", args)
-    via_core = json.loads(
-        json.dumps([t.model_dump(mode="json") for t in core.derive_weekly_targets(tasks)])
-    )
-    assert via_mcp["result"] == via_core
-
-
-async def test_describe_policy_returns_summary(server: FastMCP[None]) -> None:
-    policy = core.derive_policy(
-        timezone="America/New_York",
-        overrides=PolicyOverrides(custom_notes="ramp up"),
-    )
-    via_mcp = await _call(server, "describe_policy", {"policy": policy.model_dump(mode="json")})
-    assert "ramp up" in str(via_mcp)

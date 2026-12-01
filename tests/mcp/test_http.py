@@ -54,10 +54,13 @@ def test_initialize_reports_server_identity(client: TestClient) -> None:
 
 
 def test_tool_call_matches_core(client: TestClient) -> None:
-    response = client.post("/mcp", json=_rpc("tools/call", {"name": "list_doctrines"}))
-    structured = response.json()["result"]["structuredContent"]["result"]
-    expected = [s.model_dump(mode="json") for s in core.list_doctrines()]
-    assert structured == expected
+    policy = core.derive_policy(timezone="UTC")
+    plan = {"range": {"start": "2026-05-25T00:00:00Z", "end": "2026-05-26T00:00:00Z"}}
+    arguments = {"plan": plan, "busy": [], "policy": policy.model_dump(mode="json"), "tasks": []}
+    response = client.post(
+        "/mcp", json=_rpc("tools/call", {"name": "validate_plan", "arguments": arguments})
+    )
+    assert response.json()["result"]["structuredContent"]["valid"] is True
 
 
 def test_requires_bearer_token(client: TestClient) -> None:

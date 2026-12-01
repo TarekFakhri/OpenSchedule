@@ -9,16 +9,23 @@ Never parse strings.
 
 ---
 
-## `plan_schedule(tasks, busy, range, timezone, doctrine="default", overrides=None, fixed_blocks=()) -> ScheduleResult`
+## `plan_schedule(tasks, busy, range, timezone, doctrine="default", overrides=None, fixed_blocks=(), movable_blocks=(), now=None) -> ScheduleResult`
 
-Place every task and return `{policy, plan, unplaced, feasibility,
-validation}`. Tasks go in dependency order, earliest deadline first, then
-by priority; each block takes the best `suggest_placements` slot, with
-ties going to the lightest day. Repeated tasks spread across days.
+Place every task and return `{policy, plan, changes, unplaced,
+feasibility, validation}`. Tasks go in dependency order, earliest deadline
+first, then by priority; each block takes the best `suggest_placements`
+slot, with ties going to the lightest day. Repeated tasks spread across
+days.
 
-`fixed_blocks` are kept as-is and count toward their tasks: pass blocks
-that already happened or that the user pinned, then re-run to revise a
-plan.
+Describe the calendar as it is: `busy` for other commitments,
+`fixed_blocks` for task blocks that must stay, and `movable_blocks` for an
+earlier plan's blocks. A movable block stays put while it still fits and
+is still needed; otherwise it is removed and its time placed again. Nothing
+new starts before `now`, and blocks already under way are kept. The same
+call plans a fresh week or fixes tonight.
+
+`changes` says what to do to the calendar: `kept` and `removed` list
+movable block ids, `added` holds the new blocks.
 
 `UnplacedTask` carries `task_id`, `scheduled_minutes`,
 `requested_minutes`, a `suggested_fix`, and a `reason`:

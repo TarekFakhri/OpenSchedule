@@ -58,7 +58,7 @@ async def test_feasibility_output_schema_preserves_reason_discriminator(
     server: FastMCP[None],
 ) -> None:
     tools = {tool.name: tool for tool in await server.list_tools()}
-    schema = tools["feasibility_report"].outputSchema
+    schema = tools["plan_schedule"].outputSchema
     assert schema is not None
     defs = schema.get("$defs", {})
     reason_codes: set[str] = set()

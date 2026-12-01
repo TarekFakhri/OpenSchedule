@@ -20,12 +20,12 @@ Thursday, gym twice."*
 
 ```
 calendar.list_events(...)                         busy windows
-openschedule.plan_schedule(tasks, busy, ...)      complete plan, what didn't fit, validation
-calendar.create_event(...)                        per block
+openschedule.plan_schedule(tasks, busy, now, ...) complete plan, calendar changes, what didn't fit
+calendar.create_event(...)                        per added block
 ```
 
-Midweek changes are one more `plan_schedule` call with the updated
-calendar and tasks, passing blocks that already happened as `fixed_blocks`.
+Changes later in the week are the same call: pass the agent's earlier
+blocks as `movable_blocks`, and only the blocks that no longer fit move.
 
 The agent supplies judgment and conversation. OpenSchedule guarantees that
 rehearsal never lands before the slides, nothing overlaps a meeting, and
