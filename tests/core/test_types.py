@@ -219,6 +219,7 @@ def test_policy_minimal_round_trip() -> None:
     policy = Policy(
         timezone="America/New_York",
         doctrine="default",
+        day_start="08:00",
         bedtime="00:00",
         min_break_minutes=10,
         max_consecutive_focus_minutes=120,

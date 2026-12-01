@@ -20,6 +20,7 @@ from openschedule.core.prepare import prepare_schedule
 from openschedule.core.types import (
     AvailabilityWindow,
     BedtimeViolationIssue,
+    BeforeDayStartIssue,
     BlockSource,
     BusyConflictIssue,
     BusyWindow,
@@ -73,6 +74,7 @@ __all__ = [
     "DOCTRINES",
     "AvailabilityWindow",
     "BedtimeViolationIssue",
+    "BeforeDayStartIssue",
     "BlockSource",
     "BusyConflictIssue",
     "BusyWindow",

@@ -37,6 +37,7 @@ def derive_policy(
     return Policy(
         timezone=timezone,
         doctrine=doctrine,
+        day_start=o.day_start if o.day_start is not None else doc.day_start,
         bedtime=o.bedtime if o.bedtime is not None else doc.bedtime,
         min_break_minutes=(
             o.min_break_minutes if o.min_break_minutes is not None else doc.min_break_minutes

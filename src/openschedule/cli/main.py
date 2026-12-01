@@ -106,7 +106,7 @@ def describe_doctrine_cmd(
         )
         stdout_console.print(f"  min break: {doctrine.min_break_minutes}m")
         stdout_console.print(f"  max consecutive focus: {doctrine.max_consecutive_focus_minutes}m")
-        stdout_console.print(f"  bedtime: {doctrine.bedtime}")
+        stdout_console.print(f"  day: {doctrine.day_start} to {doctrine.bedtime}")
         return
     _emit(doctrine, pretty)
 

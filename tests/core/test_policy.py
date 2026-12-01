@@ -21,11 +21,29 @@ def test_default_doctrine_projection() -> None:
     policy = derive_policy(timezone="America/New_York")
     assert policy.doctrine == "default"
     assert policy.timezone == "America/New_York"
+    assert policy.day_start == "08:00"
     assert policy.bedtime == "00:00"
     assert policy.min_break_minutes == 10
     assert policy.weekend_work_allowed is True
     assert policy.weekly_targets == ()
     assert policy.session_hints == ()
+
+
+def test_override_clock_times_are_normalized() -> None:
+    policy = derive_policy(timezone="UTC", overrides=PolicyOverrides(day_start="7:05"))
+    assert policy.day_start == "07:05"
+
+
+@pytest.mark.parametrize("value", ["2530", "25:00", "07:60", "7am"])
+def test_override_rejects_malformed_clock_time(value: str) -> None:
+    with pytest.raises(ValidationError):
+        PolicyOverrides(bedtime=value)
+
+
+def test_day_start_must_precede_bedtime() -> None:
+    overrides = PolicyOverrides(day_start="23:00", bedtime="22:00")
+    with pytest.raises(ValidationError, match="day_start must be before bedtime"):
+        derive_policy(timezone="UTC", overrides=overrides)
 
 
 def test_doctrine_choice_changes_fields() -> None:

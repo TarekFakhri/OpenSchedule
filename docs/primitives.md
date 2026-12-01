@@ -69,7 +69,7 @@ the same doctrine returns the same tasks.
 ## `compute_availability_windows(busy, range, policy) -> tuple[AvailabilityWindow, ...]`
 
 Return free intervals inside `range` that don't overlap any `busy`
-window, clipped at the policy's bedtime. Each window is annotated:
+window, within each day's `day_start` to `bedtime`. Each window is annotated:
 
 | field | meaning |
 |---|---|
@@ -159,6 +159,7 @@ structured `ValidationIssue`.
 |---|---|---|
 | `overlap` | error | two blocks overlap |
 | `busy_conflict` | error | a block overlaps a busy window |
+| `before_day_start` | error | a block starts before the policy's `day_start` |
 | `bedtime_violation` | error | a block ends after the policy's bedtime |
 | `short_break` | warn | gap between blocks under `min_break_minutes` |
 | `oversized_block` | warn | a block exceeds the task or session-hint max |

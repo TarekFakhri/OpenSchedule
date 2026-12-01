@@ -116,6 +116,20 @@ def test_no_bedtime_violation_when_block_ends_at_cutoff() -> None:
     assert all(issue.code != "bedtime_violation" for issue in result.issues)
 
 
+def test_block_before_day_start_is_flagged() -> None:
+    plan = Plan(range=WEEK, blocks=(_block("a", _at(2026, 5, 25, 6), _at(2026, 5, 25, 9)),))
+    result = validate_plan(plan, [], POLICY, [])
+    [issue] = [i for i in result.issues if i.code == "before_day_start"]
+    assert issue.severity == "error"
+    assert issue.day_start == "08:00"
+
+
+def test_block_at_day_start_is_allowed() -> None:
+    plan = Plan(range=WEEK, blocks=(_block("a", _at(2026, 5, 25, 8), _at(2026, 5, 25, 9)),))
+    result = validate_plan(plan, [], POLICY, [])
+    assert all(i.code != "before_day_start" for i in result.issues)
+
+
 # ---------------------------------------------------------------------------
 # Short break
 # ---------------------------------------------------------------------------

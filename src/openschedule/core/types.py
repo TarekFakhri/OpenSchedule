@@ -17,7 +17,14 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 # ---------------------------------------------------------------------------
 # Closed enums (Literal types). Adding a value is a deliberate API change.
@@ -48,6 +55,24 @@ def _require_tzaware(value: datetime) -> datetime:
     if value.tzinfo is None:
         raise ValueError("datetime must be timezone-aware")
     return value
+
+
+def _clock_time(value: str) -> str:
+    hour, sep, minute = value.partition(":")
+    if not (sep and hour.isdigit() and minute.isdigit()):
+        raise ValueError("must be HH:MM")
+    if not (int(hour) < 24 and int(minute) < 60):
+        raise ValueError("must be a valid 24h clock time")
+    return f"{int(hour):02d}:{int(minute):02d}"
+
+
+def _require_waking_day(day_start: str, bedtime: str) -> None:
+    # A bedtime of 00:00 means midnight at the end of the day.
+    if bedtime != "00:00" and day_start >= bedtime:
+        raise ValueError("day_start must be before bedtime")
+
+
+ClockTime = Annotated[str, AfterValidator(_clock_time)]
 
 
 # ---------------------------------------------------------------------------
@@ -239,28 +264,19 @@ class Doctrine(_Frozen):
     transition_buffer_minutes: int = Field(ge=0)
     weekend_work_allowed: bool = True
     max_weekend_minutes_per_day: int | None = None
-    bedtime: str = "00:00"
+    day_start: ClockTime = "08:00"
+    bedtime: ClockTime = "00:00"
     session_hints: tuple[SessionHint, ...] = ()
 
-    @field_validator("bedtime")
-    @classmethod
-    def _bedtime_format(cls, value: str) -> str:
-        parts = value.split(":")
-        if len(parts) != 2 or not all(p.isdigit() for p in parts):
-            raise ValueError("bedtime must be HH:MM")
-        hour, minute = int(parts[0]), int(parts[1])
-        if not (0 <= hour < 24 and 0 <= minute < 60):
-            raise ValueError("bedtime must be a valid 24h clock time")
-        return f"{hour:02d}:{minute:02d}"
-
     @model_validator(mode="after")
-    def _check_block_bounds(self) -> Self:
+    def _check_bounds(self) -> Self:
         if not (
             self.default_min_block_minutes
             <= self.default_preferred_block_minutes
             <= self.default_max_block_minutes
         ):
             raise ValueError("Doctrine requires default min <= preferred <= max block minutes")
+        _require_waking_day(self.day_start, self.bedtime)
         return self
 
 
@@ -271,7 +287,8 @@ class PolicyOverrides(_Frozen):
     (no element-level deep merge).
     """
 
-    bedtime: str | None = None
+    day_start: ClockTime | None = None
+    bedtime: ClockTime | None = None
     min_break_minutes: int | None = Field(default=None, ge=0)
     max_consecutive_focus_minutes: int | None = Field(default=None, gt=0)
     transition_buffer_minutes: int | None = Field(default=None, ge=0)
@@ -291,7 +308,8 @@ class Policy(_Frozen):
 
     timezone: str
     doctrine: DoctrineName
-    bedtime: str
+    day_start: ClockTime
+    bedtime: ClockTime
     min_break_minutes: int = Field(ge=0)
     max_consecutive_focus_minutes: int = Field(gt=0)
     transition_buffer_minutes: int = Field(ge=0)
@@ -301,6 +319,11 @@ class Policy(_Frozen):
     session_hints: tuple[SessionHint, ...] = ()
     custom_notes: str | None = None
     range: TimeRange | None = None
+
+    @model_validator(mode="after")
+    def _check_waking_day(self) -> Self:
+        _require_waking_day(self.day_start, self.bedtime)
+        return self
 
 
 # ---------------------------------------------------------------------------
@@ -477,6 +500,12 @@ class BedtimeViolationIssue(_ValidationIssueBase):
     bedtime: str
 
 
+class BeforeDayStartIssue(_ValidationIssueBase):
+    code: Literal["before_day_start"] = "before_day_start"
+    block_id: str
+    day_start: str
+
+
 class ShortBreakIssue(_ValidationIssueBase):
     code: Literal["short_break"] = "short_break"
     block_id: str
@@ -543,6 +572,7 @@ ValidationIssue = Annotated[
     OverlapIssue
     | BusyConflictIssue
     | BedtimeViolationIssue
+    | BeforeDayStartIssue
     | ShortBreakIssue
     | OversizedBlockIssue
     | WeekendCapIssue

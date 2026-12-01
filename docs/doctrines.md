@@ -12,7 +12,8 @@ weekend rules. The agent picks one (or the user does), and
 | `deep_work` | 90 | 120 | 240 | 30 | 240 | 10 | no |
 | `buffered` | 30 | 45 | 60 | 15 | 120 | 15 | yes (2h cap) |
 
-All durations are minutes. **Buffer** is `transition_buffer_minutes`,
+Every doctrine plans a waking day from `day_start` 08:00 to `bedtime`
+00:00 (midnight); override either per user. All durations are minutes. **Buffer** is `transition_buffer_minutes`,
 extra space to leave around each block on top of the break. **Focus
 cap** is `max_consecutive_focus_minutes`; longer windows get a
 `suggested_split_minutes` annotation.

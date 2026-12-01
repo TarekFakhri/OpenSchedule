@@ -23,5 +23,6 @@ DOCTRINE = Doctrine(
     transition_buffer_minutes=0,
     weekend_work_allowed=True,
     max_weekend_minutes_per_day=None,
+    day_start="08:00",
     bedtime="00:00",
 )

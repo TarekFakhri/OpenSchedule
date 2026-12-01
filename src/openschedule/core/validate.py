@@ -12,12 +12,14 @@ from zoneinfo import ZoneInfo
 
 from openschedule.core.time import (
     bedtime_limit_for,
+    day_start_for,
     duration_minutes,
     is_weekend,
     weekday_of,
 )
 from openschedule.core.types import (
     BedtimeViolationIssue,
+    BeforeDayStartIssue,
     BusyConflictIssue,
     DeadlineMissedIssue,
     OverlapIssue,
@@ -56,6 +58,7 @@ def validate_plan(
     issues: list[ValidationIssue] = []
     issues.extend(_overlap_issues(plan.blocks))
     issues.extend(_busy_conflict_issues(plan.blocks, busy))
+    issues.extend(_day_start_issues(plan.blocks, policy))
     issues.extend(_bedtime_issues(plan.blocks, policy))
     issues.extend(_short_break_issues(plan.blocks, policy))
     issues.extend(_oversized_block_issues(plan.blocks, tasks, policy))
@@ -121,8 +124,34 @@ def _busy_conflict_issues(
 
 
 # ---------------------------------------------------------------------------
-# Bedtime / breaks / oversize
+# Waking day / breaks / oversize
 # ---------------------------------------------------------------------------
+
+
+def _day_start_issues(
+    blocks: Sequence[ScheduleBlock],
+    policy: Policy,
+) -> list[ValidationIssue]:
+    tz = ZoneInfo(policy.timezone)
+
+    issues: list[ValidationIssue] = []
+    for block in blocks:
+        local_start = block.start.astimezone(tz)
+        earliest = day_start_for(local_start.date(), policy.day_start, tz)
+        if local_start < earliest:
+            issues.append(
+                BeforeDayStartIssue(
+                    severity="error",
+                    details=(
+                        f"Block {block.id!r} starts {local_start.isoformat()} before the "
+                        f"day starts at {earliest.isoformat()}."
+                    ),
+                    suggested_fix=f"Start the block at or after {policy.day_start}.",
+                    block_id=block.id,
+                    day_start=policy.day_start,
+                )
+            )
+    return issues
 
 
 def _bedtime_issues(

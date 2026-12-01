@@ -121,6 +121,12 @@ def time_of_day_bands_in(start: datetime, end: datetime) -> tuple[TimeOfDay, ...
     return tuple(bands)
 
 
+def day_start_for(local_date: date, day_start_hhmm: str, tz: tzinfo) -> datetime:
+    """Return the earliest a block may start on ``local_date``."""
+    hour, minute = (int(p) for p in day_start_hhmm.split(":"))
+    return datetime.combine(local_date, time(hour, minute), tzinfo=tz)
+
+
 def bedtime_limit_for(local_date: date, bedtime_hhmm: str, tz: tzinfo) -> datetime:
     """Return the cutoff datetime for blocks starting on ``local_date``.
 

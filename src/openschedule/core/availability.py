@@ -8,12 +8,14 @@ them off each window.
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from openschedule.core.time import (
+    bedtime_limit_for,
     classify_time_of_day,
+    day_start_for,
     duration_minutes,
     is_weekend,
     merge_intervals,
@@ -83,8 +85,8 @@ def _per_day_free_intervals(
     cur_date = range_start.date()
     end_date = range_end.date()
     while cur_date <= end_date:
-        day_start = max(range_start, datetime.combine(cur_date, time(0, 0), tzinfo=tz))
-        day_end = min(range_end, _bedtime_cutoff(cur_date, policy.bedtime, tz))
+        day_start = max(range_start, day_start_for(cur_date, policy.day_start, tz))
+        day_end = min(range_end, bedtime_limit_for(cur_date, policy.bedtime, tz))
         if day_end <= day_start:
             cur_date += timedelta(days=1)
             continue
@@ -97,13 +99,6 @@ def _per_day_free_intervals(
         free.extend(subtract_intervals((day_start, day_end), day_busy))
         cur_date += timedelta(days=1)
     return free
-
-
-def _bedtime_cutoff(local_date: date, bedtime_hhmm: str, tz: ZoneInfo) -> datetime:
-    hour, minute = (int(p) for p in bedtime_hhmm.split(":"))
-    if hour == 0 and minute == 0:
-        return datetime.combine(local_date + timedelta(days=1), time(0, 0), tzinfo=tz)
-    return datetime.combine(local_date, time(hour, minute), tzinfo=tz)
 
 
 def _categories_with_min_blocks(policy: Policy) -> dict[str, int]:

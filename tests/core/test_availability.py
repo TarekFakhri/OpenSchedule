@@ -37,11 +37,11 @@ POLICY = derive_policy(timezone="America/New_York", doctrine="default")
 # ---------------------------------------------------------------------------
 
 
-def test_no_busy_yields_one_window_per_day() -> None:
+def test_no_busy_yields_one_window_per_waking_day() -> None:
     windows = compute_availability_windows([], WEEK, POLICY)
-    # 7 days, each with one full window (00:00 .. 24:00 with bedtime 00:00 = next midnight).
+    # Default waking day runs 08:00 until bedtime 00:00, the next midnight.
     assert len(windows) == 7
-    assert all(w.duration_minutes == 24 * 60 for w in windows)
+    assert all(w.start.hour == 8 and w.duration_minutes == 16 * 60 for w in windows)
 
 
 def test_window_ids_are_unique_and_ordered() -> None:
@@ -110,10 +110,18 @@ def test_explicit_bedtime_clips_late_evening() -> None:
         overrides=PolicyOverrides(bedtime="22:00"),
     )
     windows = compute_availability_windows([], WEEK, policy)
-    # Each day's window now ends at 22:00.
     monday = next(w for w in windows if w.weekday == "mon")
     assert monday.end == _at(2026, 5, 25, 22)
-    assert monday.duration_minutes == 22 * 60
+    assert monday.duration_minutes == 14 * 60
+
+
+def test_day_start_clips_early_morning() -> None:
+    policy = derive_policy(
+        timezone="America/New_York",
+        overrides=PolicyOverrides(day_start="06:30"),
+    )
+    monday = next(w for w in compute_availability_windows([], WEEK, policy) if w.weekday == "mon")
+    assert monday.start == _at(2026, 5, 25, 6, 30)
 
 
 # ---------------------------------------------------------------------------
@@ -174,9 +182,9 @@ def test_fits_min_block_for_uses_session_hints() -> None:
             )
         ),
     )
-    busy = [BusyWindow(start=_at(2026, 5, 25, 9), end=_at(2026, 5, 25, 10, 30))]
+    busy = [BusyWindow(start=_at(2026, 5, 25, 13), end=_at(2026, 5, 25, 14, 30))]
     windows = compute_availability_windows(busy, WEEK, policy)
-    short = next(w for w in windows if w.start == _at(2026, 5, 25))  # 9h pre-busy
+    short = next(w for w in windows if w.start == _at(2026, 5, 25, 8))  # 5h pre-busy
     assert "Piano" in short.fits_min_block_for
     assert "Reading" in short.fits_min_block_for
 
@@ -206,7 +214,10 @@ def test_window_partition_covers_range_exactly() -> None:
         BusyWindow(start=_at(2026, 5, 27, 9), end=_at(2026, 5, 27, 11)),
         BusyWindow(start=_at(2026, 5, 28, 14), end=_at(2026, 5, 28, 16)),
     ]
-    windows = compute_availability_windows(busy, WEEK, POLICY)
+    round_the_clock = derive_policy(
+        timezone="America/New_York", overrides=PolicyOverrides(day_start="00:00")
+    )
+    windows = compute_availability_windows(busy, WEEK, round_the_clock)
     free_total = sum(w.duration_minutes for w in windows)
     busy_total = sum(int((b.end - b.start).total_seconds() // 60) for b in busy)
     range_total = int((WEEK.end - WEEK.start).total_seconds() // 60)

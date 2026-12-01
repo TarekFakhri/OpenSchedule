@@ -12,7 +12,8 @@ from openschedule.core.types import Policy, PolicySummary
 
 def describe_policy(policy: Policy) -> PolicySummary:
     headline = (
-        f"Doctrine `{policy.doctrine}` in {policy.timezone}, bedtime {policy.bedtime}, "
+        f"Doctrine `{policy.doctrine}` in {policy.timezone}, "
+        f"day {policy.day_start} to {policy.bedtime}, "
         f"{'weekend work allowed' if policy.weekend_work_allowed else 'no weekend work'}."
     )
 
