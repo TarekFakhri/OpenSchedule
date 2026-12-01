@@ -6,7 +6,7 @@ weekend rules. The agent picks one (or the user does), and
 
 | Doctrine | min | preferred | max | break | focus cap | buffer | weekend |
 |---|---:|---:|---:|---:|---:|---:|---|
-| `default` | 30 | 60 | 90 | 10 | 120 | 5 | yes (4h cap) |
+| `default` | 30 | 60 | 90 | 10 | 120 | 0 | yes |
 | `pomodoro` | 25 | 25 | 25 | 5 | 100 | 0 | yes |
 | `ultradian` | 75 | 90 | 90 | 20 | 90 | 0 | yes |
 | `deep_work` | 90 | 120 | 240 | 30 | 240 | 10 | no |

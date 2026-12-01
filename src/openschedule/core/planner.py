@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from datetime import timedelta
 from itertools import repeat
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
@@ -40,8 +41,10 @@ _PRIORITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 # Candidates scanned per block, so repeated tasks can find a fresh day.
 _CANDIDATES_PER_BLOCK = 50
-# Kept blocks can break ordering once their prereqs move; each pass releases those.
-_KEEP_PASSES = 3
+# Each extra pass repairs the last one: it releases kept blocks that broke
+# ordering, gives prerequisites an earlier deadline so their dependents have
+# room, and places tasks that found no room ahead of the rest.
+_PASSES = 8
 
 
 def plan_schedule(
@@ -77,14 +80,30 @@ def plan_schedule(
     started = [b for b in movable_blocks if now is not None and b.start < now]
     upcoming = [b for b in movable_blocks if b not in started]
     rejected: set[str] = set()
-    for _ in repeat(None, _KEEP_PASSES):
-        placed = _Placement(context, busy, window, [*fixed_blocks, *started], upcoming, rejected)
+    due: dict[str, datetime] = {}
+    first: set[str] = set()
+    best: tuple[_Placement, Plan, ValidationResult] | None = None
+    for _ in repeat(None, _PASSES):
+        attempt = tuple(_due_by(t, due.get(t.id)) for t in context.tasks)
+        placed = _Placement(
+            context, attempt, busy, window, [*fixed_blocks, *started], upcoming, rejected, first
+        )
         plan = Plan(range=range, blocks=tuple(sorted(placed.blocks, key=lambda b: (b.start, b.id))))
         validation = validate_plan(plan, busy, context.policy, context.tasks)
         broken = _blocks_with_errors(validation, placed.kept)
-        if not broken:
+        if broken:
+            rejected |= broken
+            continue
+        if best is None or placed.missing_minutes < best[0].missing_minutes:
+            best = (placed, plan, validation)
+        earlier = placed.prereq_deadlines()
+        stuck = {u.task_id for u in placed.unplaced if u.reason == "no_slot"} - first
+        if not stuck and all(due.get(k) == v for k, v in earlier.items()):
             break
-        rejected |= broken
+        due |= earlier
+        first |= stuck
+    if best is not None:
+        placed, plan, validation = best
 
     previous = {b.id for b in movable_blocks}
     kept = {b.id for b in plan.blocks} & previous
@@ -108,11 +127,13 @@ class _Placement:
     def __init__(
         self,
         context: ScheduleContext,
+        tasks: Sequence[Task],
         busy: Sequence[BusyWindow],
         window: TimeRange,
         blocks: Sequence[ScheduleBlock],
         movable: Sequence[ScheduleBlock],
         rejected: set[str],
+        first: set[str],
     ) -> None:
         self.context = context
         self.busy = busy
@@ -122,7 +143,11 @@ class _Placement:
         self.kept: set[str] = set()
         self.unplaced: list[UnplacedTask] = []
         self.reserved = {b.id for b in movable}
-        ordered, cyclic = _placement_order(context.tasks)
+        self.original = {t.id: t for t in context.tasks}
+        policy = context.policy
+        self.gap = timedelta(minutes=policy.min_break_minutes + policy.transition_buffer_minutes)
+        self.tasks = {t.id: t for t in tasks}
+        ordered, cyclic = _placement_order(tasks, first)
         # Keep every earlier block that still fits before placing anything new,
         # so new work flows around the existing plan instead of displacing it.
         for task in ordered:
@@ -136,6 +161,32 @@ class _Placement:
             for t in cyclic
         ]
 
+    @property
+    def missing_minutes(self) -> int:
+        return sum(u.requested_minutes - u.scheduled_minutes for u in self.unplaced)
+
+    def prereq_deadlines(self) -> dict[str, datetime]:
+        """For each dependent that found no room, the latest its prerequisites may
+        end so it can still start in its latest open slot."""
+        out: dict[str, datetime] = {}
+        for missing in (u for u in self.unplaced if u.reason == "no_slot"):
+            task = self.tasks[missing.task_id]
+            if not task.depends_on:
+                continue
+            others = tuple(b for b in self.blocks if b.task_id not in {task.id, *task.depends_on})
+            slots = suggest_placements(
+                task.model_copy(update={"depends_on": ()}),
+                self.context.availability,
+                self.context.policy,
+                Plan(range=self.window, blocks=others),
+                limit=_CANDIDATES_PER_BLOCK,
+            )
+            if slots:
+                latest = max(s.start for s in slots) - self.gap
+                for prereq in task.depends_on:
+                    out[prereq] = min(out.get(prereq, latest), latest)
+        return out
+
     def _keep(self, task: Task, block: ScheduleBlock) -> None:
         if self._still_fits(task, block):
             self.blocks.append(block)
@@ -145,8 +196,11 @@ class _Placement:
         missing = [p for p in task.depends_on if p in {u.task_id for u in self.unplaced}]
         if missing:
             fix = f"Place {', '.join(missing)} first."
-            self.unplaced.append(_unplaced(task, self.blocks, "prereq_unplaced", fix))
+            self.unplaced.append(
+                _unplaced(self.original[task.id], self.blocks, "prereq_unplaced", fix)
+            )
             return
+        task = self._before_dependents(task)
         while next_block_minutes(task, self.blocks) is not None:
             plan = Plan(range=self.window, blocks=tuple(self.blocks))
             policy = self.context.policy
@@ -167,20 +221,40 @@ class _Placement:
                 )
             )
         if next_block_minutes(task, self.blocks) is not None:
+            original = self.original[task.id]
             self.unplaced.append(
-                _unplaced(task, self.blocks, "no_slot", _no_slot_fix(task, self.blocks))
+                _unplaced(original, self.blocks, "no_slot", _no_slot_fix(original, self.blocks))
             )
 
+    def _before_dependents(self, task: Task) -> Task:
+        """Due in time for the earliest kept block of any task depending on it."""
+        dependents = {t.id for t in self.tasks.values() if task.id in t.depends_on}
+        starts = [b.start for b in self.blocks if b.task_id in dependents]
+        if not starts:
+            return task
+        return _due_by(task, min(starts) - self.gap)
+
     def _still_fits(self, task: Task, block: ScheduleBlock) -> bool:
-        needed = next_block_minutes(task, self.blocks)
-        if needed is None or block.duration_minutes > requested_minutes(task) - scheduled_minutes(
-            task, self.blocks
-        ):
+        remaining = requested_minutes(task) - scheduled_minutes(task, self.blocks)
+        if block.duration_minutes > remaining:
             return False
         if block.start < self.window.start or block.end > self.window.end:
             return False
         plan = Plan(range=self.window, blocks=tuple(self.blocks))
-        return check_block(block, plan, self.busy, self.context.policy, self.context.tasks).ok
+        check = check_block(block, plan, self.busy, self.context.policy, self.context.tasks)
+        # A prerequisite displaced by the change has no blocks yet; keep the
+        # dependent provisionally and let validation release it if order breaks.
+        return not any(
+            issue.severity == "error"
+            and not (issue.code == "prereq_violation" and issue.reason == "prereq_unscheduled")
+            for issue in check.issues
+        )
+
+
+def _due_by(task: Task, deadline: datetime | None) -> Task:
+    if deadline is None or (task.deadline is not None and task.deadline <= deadline):
+        return task
+    return task.model_copy(update={"deadline": deadline})
 
 
 def _blocks_with_errors(validation: ValidationResult, ids: set[str]) -> set[str]:
@@ -191,14 +265,15 @@ def _blocks_with_errors(validation: ValidationResult, ids: set[str]) -> set[str]
     return flagged & ids
 
 
-def _placement_order(tasks: Sequence[Task]) -> tuple[list[Task], list[Task]]:
-    """Topological order with the most urgent ready task first; returns the
-    ordered tasks and any left over by a dependency cycle."""
+def _placement_order(tasks: Sequence[Task], first: set[str]) -> tuple[list[Task], list[Task]]:
+    """Topological order with the most urgent ready task first, tasks in
+    ``first`` ahead of the rest; returns the ordered tasks and any left over
+    by a dependency cycle."""
     by_id = {t.id: t for t in tasks}
     pending = {t.id: {d for d in t.depends_on if d in by_id} for t in tasks}
     ordered: list[Task] = []
     while ready := [by_id[i] for i, deps in pending.items() if not deps]:
-        task = min(ready, key=_urgency)
+        task = min(ready, key=lambda t: (t.id not in first, *_urgency(t)))
         ordered.append(task)
         del pending[task.id]
         for deps in pending.values():
@@ -214,15 +289,12 @@ def _urgency(task: Task) -> tuple[bool, float, int, str]:
 def _pick(
     task: Task, slots: Sequence[RankedSlot], blocks: Sequence[ScheduleBlock], tz: ZoneInfo
 ) -> RankedSlot:
-    """Best-scoring slot, on a day the task doesn't occupy yet if it repeats,
-    with ties going to the lightest day and then the earliest start."""
+    """Best-scoring slot, with ties going to the lightest day and then the
+    earliest start."""
 
     def day(when: datetime) -> date:
         return when.astimezone(tz).date()
 
-    if task.desired_occurrences is not None:
-        used = {day(b.start) for b in blocks if b.task_id == task.id}
-        slots = [s for s in slots if day(s.start) not in used] or slots
     load: Counter[date] = Counter()
     for block in blocks:
         load[day(block.start)] += block.duration_minutes

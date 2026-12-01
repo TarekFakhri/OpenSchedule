@@ -35,6 +35,13 @@ def next_block_minutes(task: Task, blocks: Iterable[ScheduleBlock]) -> int | Non
         return None
     if task.desired_occurrences is not None and task.estimated_minutes is not None:
         return min(task.estimated_minutes, remaining)
-    if task.splittable and task.max_block_minutes is not None:
-        return min(task.max_block_minutes, remaining)
+    if (
+        task.splittable
+        and task.max_block_minutes is not None
+        and remaining > task.max_block_minutes
+    ):
+        leftover = remaining - task.max_block_minutes
+        if task.min_block_minutes and leftover < task.min_block_minutes:
+            return max(remaining - task.min_block_minutes, task.min_block_minutes)
+        return task.max_block_minutes
     return remaining

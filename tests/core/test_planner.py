@@ -207,3 +207,55 @@ def test_urgent_task_flows_around_the_existing_plan() -> None:
     result = _replan(tasks=(*TASKS, urgent), movable=earlier)
     assert result.changes.removed == ()
     assert [b.task_id for b in result.changes.added] == ["hotfix"]
+
+
+# ---------------------------------------------------------------------------
+# Regressions found by the eval's perfect-translation ceiling
+# ---------------------------------------------------------------------------
+
+MONDAY = TimeRange(start=_at(7), end=_at(8))
+
+
+def test_split_tasks_never_leave_a_runt_block() -> None:
+    report = Task(
+        id="report",
+        title="Report",
+        estimated_minutes=240,
+        splittable=True,
+        min_block_minutes=45,
+        max_block_minutes=90,
+    )
+    result = core.plan_schedule((report,), (), WEEK, TZ)
+    assert all(45 <= b.duration_minutes <= 90 for b in result.plan.blocks)
+    assert sum(b.duration_minutes for b in result.plan.blocks) == 240
+
+
+def test_prerequisite_moves_earlier_to_make_room_for_its_dependent() -> None:
+    evening = TimeRange(start=_at(7, 16), end=_at(7, 19))
+    slides = Task(id="slides", title="Slides", estimated_minutes=90, preference="evening")
+    rehearse = Task(id="rehearse", title="Rehearse", estimated_minutes=60, depends_on=("slides",))
+    result = core.plan_schedule((slides, rehearse), (), evening, TZ)
+    assert result.unplaced == ()
+    assert result.validation.valid
+
+
+def test_repeated_task_never_doubles_up_on_a_day() -> None:
+    gym = Task(id="gym", title="Gym", estimated_minutes=60, desired_occurrences=2)
+    result = core.plan_schedule((gym,), (), MONDAY, TZ)
+    assert len(_blocks(result, "gym")) == 1
+    assert [u.task_id for u in result.unplaced] == ["gym"]
+
+
+def test_dependent_stays_put_when_its_prerequisite_is_displaced() -> None:
+    report = Task(id="report", title="Report", estimated_minutes=60)
+    send = Task(id="send", title="Send", estimated_minutes=15, depends_on=("report",))
+    earlier = (
+        ScheduleBlock(id="r", title="Report", task_id="report", start=_at(9, 13), end=_at(9, 14)),
+        ScheduleBlock(id="s", title="Send", task_id="send", start=_at(9, 20), end=_at(9, 20, 15)),
+    )
+    meeting = BusyWindow(start=_at(9, 13), end=_at(9, 14), title="Incident review")
+    result = core.plan_schedule(
+        (report, send), (meeting,), WEEK, TZ, movable_blocks=earlier, now=WED_NOON
+    )
+    assert result.changes.removed == ("r",)
+    assert "s" in result.changes.kept

@@ -13,7 +13,7 @@ from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
-from openschedule.core.tasks import next_block_minutes, requested_minutes
+from openschedule.core.tasks import next_block_minutes, requested_minutes, scheduled_minutes
 from openschedule.core.time import (
     BAND_START_HOURS,
     Interval,
@@ -64,7 +64,8 @@ def suggest_placements(
     ``min_break_minutes + transition_buffer_minutes`` from planned blocks and
     adjacent busy windows, starts after the task's prereqs and
     ``earliest_start``, ends by its deadline and ``latest_end``, and stays
-    within the policy's weekend allowance.
+    within the policy's weekend allowance. Each occurrence of a repeated task
+    goes on a day the task doesn't already use.
     """
     blocks = current_plan.blocks if current_plan is not None else ()
     preferred = _effective_preferred_block(task, policy)
@@ -72,6 +73,7 @@ def suggest_placements(
     if limit <= 0 or length is None:
         return ()
     shortest = min(length, task.min_block_minutes or length) if task.splittable else length
+    remaining = requested_minutes(task) - scheduled_minutes(task, blocks)
 
     gap = _minutes(policy.min_break_minutes + policy.transition_buffer_minutes)
     occupied = [(b.start - gap, b.end + gap) for b in blocks]
@@ -80,7 +82,14 @@ def suggest_placements(
     weekend_left = _weekend_allowance(policy, blocks, tz)
 
     candidates: list[RankedSlot] = []
+    taken_days = (
+        {b.start.astimezone(tz).date() for b in blocks if b.task_id == task.id}
+        if task.desired_occurrences is not None
+        else set()
+    )
     for window in availability:
+        if window.start.astimezone(tz).date() in taken_days:
+            continue
         cap = length
         if window.is_weekend and weekend_left is not None:
             cap = min(length, weekend_left[window.start.astimezone(tz).date()])
@@ -89,6 +98,10 @@ def suggest_placements(
         for span in _free_spans(window, occupied, gap, earliest, latest):
             for start in _candidate_starts(span, shortest, tz):
                 duration = min(cap, duration_minutes((start, span[1])))
+                if task.splittable:
+                    duration = _leaving_a_whole_block(duration, remaining, task.min_block_minutes)
+                if duration < shortest:
+                    continue
                 end = start + _minutes(duration)
                 reasons = _explain(task, window, policy, start, preferred, duration)
                 candidates.append(
@@ -137,6 +150,16 @@ def _bounds(task: Task, blocks: Sequence[ScheduleBlock]) -> tuple[datetime | Non
     return max(starts, default=None), min(ends, default=None)
 
 
+def _leaving_a_whole_block(duration: int, remaining: int, min_block: int | None) -> int:
+    """Shorten ``duration`` so what is left of the task is nothing or at least
+    one minimum block; returns 0 when no such length exists."""
+    leftover = remaining - duration
+    if not min_block or leftover == 0 or leftover >= min_block:
+        return duration
+    shorter = remaining - min_block
+    return shorter if shorter >= min_block else 0
+
+
 def _weekend_allowance(
     policy: Policy, blocks: Sequence[ScheduleBlock], tz: ZoneInfo
 ) -> defaultdict[date, int] | None:
@@ -171,8 +194,9 @@ def _free_spans(
 
 
 def _candidate_starts(span: Interval, shortest: int, tz: ZoneInfo) -> list[datetime]:
-    """The span's start plus each time-of-day band boundary inside it, so
-    long spans still offer morning, afternoon, and evening slots."""
+    """The span's start, its latest start, and each time-of-day band boundary
+    in between, so long spans still offer morning, afternoon, and evening
+    slots and a block can sit flush against what follows it."""
     start, end = span
     latest_start = end - _minutes(shortest)
     if latest_start < start:
@@ -185,6 +209,8 @@ def _candidate_starts(span: Interval, shortest: int, tz: ZoneInfo) -> list[datet
             if start < boundary <= latest_start:
                 starts.append(boundary)
         day += timedelta(days=1)
+    if latest_start > start:
+        starts.append(latest_start)
     return starts
 
 
