@@ -6,27 +6,20 @@
     "min_break_minutes": 20,
     "max_weekend_minutes_per_day": 0,
     "weekly_targets": [
-      {"category": "Piano", "target_minutes": 180, "priority": "must"},
-      {"category": "Spanish", "target_minutes": 120, "priority": "must"},
-      {"category": "Chess", "target_minutes": 90, "priority": "should"},
+      {"category": "Writing", "target_minutes": 240, "priority": "must"},
+      {"category": "Admin", "target_minutes": 90, "priority": "must"},
+      {"category": "Learning", "target_minutes": 90, "priority": "should"},
       {"category": "Gym", "target_minutes": 180, "priority": "should"}
     ],
     "session_hints": [
       {
-        "category": "Piano",
+        "category": "Writing",
         "min_block_minutes": 60,
         "preferred_block_minutes": 90,
         "max_block_minutes": 120,
         "preferred_time_of_day": ["morning"]
-      },
-      {
-        "category": "Spanish",
-        "min_block_minutes": 90,
-        "preferred_block_minutes": 120,
-        "max_block_minutes": 180,
-        "preferred_time_of_day": ["morning", "afternoon"]
       }
     ],
-    "custom_notes": "Recital Thursday — protect mornings for deep work."
+    "custom_notes": "Protect mornings for writing."
   }
 }

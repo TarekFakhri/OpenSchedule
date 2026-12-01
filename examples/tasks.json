@@ -1,27 +1,34 @@
 {
   "tasks": [
     {
-      "id": "piano-warmup",
-      "title": "Piano warmup set",
-      "category": "Piano",
-      "desired_total_minutes": 180,
+      "id": "slides",
+      "title": "Finish quarterly review slides",
+      "category": "Writing",
+      "estimated_minutes": 180,
       "priority": "high",
-      "splittable": true
+      "splittable": true,
+      "deadline": "2026-05-27T17:00:00-04:00"
     },
     {
-      "id": "system-design-doc",
-      "title": "Draft the garden layout plan",
-      "category": "Spanish",
-      "estimated_minutes": 120,
+      "id": "rehearse",
+      "title": "Rehearse the review",
+      "category": "Writing",
+      "estimated_minutes": 60,
+      "depends_on": ["slides"]
+    },
+    {
+      "id": "taxes",
+      "title": "File quarterly taxes",
+      "category": "Admin",
+      "estimated_minutes": 90,
       "priority": "critical",
       "deadline": "2026-05-29T17:00:00-04:00"
     },
     {
-      "id": "ml-paper",
-      "title": "Read MoE survey paper",
-      "category": "Chess",
-      "estimated_minutes": 90,
-      "priority": "medium"
+      "id": "paper",
+      "title": "Read the Raft paper",
+      "category": "Learning",
+      "estimated_minutes": 90
     },
     {
       "id": "gym",
