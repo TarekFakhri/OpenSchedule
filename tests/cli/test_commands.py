@@ -133,6 +133,19 @@ def test_feasibility_report() -> None:
     assert body["feasible"] is True
 
 
+def test_prepare_schedule() -> None:
+    tasks = [Task(id="t1", title="x", estimated_minutes=60)]
+    payload = {
+        "tasks": [t.model_dump(mode="json") for t in tasks],
+        "busy": [],
+        "range": WEEK.model_dump(mode="json"),
+        "timezone": "America/New_York",
+    }
+    result = runner.invoke(app, ["prepare-schedule"], input=json.dumps(payload))
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["feasibility"]["feasible"] is True
+
+
 def test_suggest_placements() -> None:
     availability = core.compute_availability_windows([], WEEK, POLICY)
     task = Task(id="t1", title="x", estimated_minutes=60)

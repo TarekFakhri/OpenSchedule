@@ -107,6 +107,15 @@ Every variant has a `suggested_fix: str` for the agent to display.
 
 ---
 
+## `prepare_schedule(tasks, busy, range, timezone, doctrine="default", overrides=None) -> ScheduleContext`
+
+Run `derive_policy`, `apply_session_hints`, `compute_availability_windows`,
+and `feasibility_report` in one call. Returns
+`{policy, tasks, availability, feasibility}`, identical to calling each
+primitive in turn. The usual first call for a remote agent.
+
+---
+
 ## `suggest_placements(task, availability, policy, current_plan=None, limit=10) -> tuple[RankedSlot, ...]`
 
 Rank candidate slots for a single task, best first. Each `RankedSlot`

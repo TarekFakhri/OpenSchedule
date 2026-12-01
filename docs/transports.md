@@ -57,7 +57,7 @@ without a key.
    npx poke@latest mcp add https://<project>.vercel.app/mcp -n OpenSchedule -k <key>
    ```
 
-Inside an agent loop, the eleven primitives appear as MCP tools named
+Inside an agent loop, every primitive appears as an MCP tool named
 exactly like the Python functions:
 
 ```
@@ -68,6 +68,7 @@ openschedule.derive_policy
 openschedule.apply_session_hints
 openschedule.compute_availability_windows
 openschedule.feasibility_report
+openschedule.prepare_schedule
 openschedule.suggest_placements
 openschedule.check_block
 openschedule.validate_plan

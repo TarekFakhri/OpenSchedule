@@ -60,6 +60,15 @@ class FeasibilityReportRequest(_Strict):
     policy: Policy
 
 
+class PrepareScheduleRequest(_Strict):
+    tasks: Sequence[Task]
+    busy: Sequence[BusyWindow]
+    range: TimeRange
+    timezone: str
+    doctrine: DoctrineName = "default"
+    overrides: PolicyOverrides | None = None
+
+
 class SuggestPlacementsRequest(_Strict):
     task: Task
     availability: Sequence[AvailabilityWindow]

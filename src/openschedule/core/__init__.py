@@ -16,6 +16,7 @@ from openschedule.core.feasibility import feasibility_report
 from openschedule.core.hints import apply_session_hints
 from openschedule.core.placement import suggest_placements
 from openschedule.core.policy import derive_policy
+from openschedule.core.prepare import prepare_schedule
 from openschedule.core.types import (
     AvailabilityWindow,
     BedtimeViolationIssue,
@@ -44,6 +45,7 @@ from openschedule.core.types import (
     Priority,
     RankedSlot,
     ScheduleBlock,
+    ScheduleContext,
     SchedulingPreference,
     SessionHint,
     Severity,
@@ -97,6 +99,7 @@ __all__ = [
     "Priority",
     "RankedSlot",
     "ScheduleBlock",
+    "ScheduleContext",
     "SchedulingPreference",
     "SessionHint",
     "Severity",
@@ -127,6 +130,7 @@ __all__ = [
     "feasibility_report",
     "get_doctrine",
     "list_doctrines",
+    "prepare_schedule",
     "suggest_placements",
     "time",
     "validate_plan",

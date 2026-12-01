@@ -27,6 +27,7 @@ from openschedule.api.schemas import (
     DescribeDoctrineRequest,
     DescribePolicyRequest,
     FeasibilityReportRequest,
+    PrepareScheduleRequest,
     SuggestPlacementsRequest,
     ValidatePlanRequest,
 )
@@ -41,6 +42,7 @@ from openschedule.core.types import (
     Policy,
     PolicySummary,
     RankedSlot,
+    ScheduleContext,
     Task,
     ValidationResult,
     WeeklyTarget,
@@ -119,6 +121,17 @@ def create_app(api_key: str | None = None) -> FastAPI:
     @app.post("/v1/feasibility_report")
     def feasibility_report(req: FeasibilityReportRequest) -> FeasibilityReport:
         return core.feasibility_report(req.tasks, req.availability, req.policy)
+
+    @app.post("/v1/prepare_schedule")
+    def prepare_schedule(req: PrepareScheduleRequest) -> ScheduleContext:
+        return core.prepare_schedule(
+            req.tasks,
+            req.busy,
+            req.range,
+            req.timezone,
+            doctrine=req.doctrine,
+            overrides=req.overrides,
+        )
 
     @app.post("/v1/suggest_placements")
     def suggest_placements(req: SuggestPlacementsRequest) -> tuple[RankedSlot, ...]:

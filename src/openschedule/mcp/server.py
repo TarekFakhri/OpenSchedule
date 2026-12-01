@@ -26,6 +26,7 @@ from openschedule.core.types import (
     PolicySummary,
     RankedSlot,
     ScheduleBlock,
+    ScheduleContext,
     Task,
     TimeRange,
     ValidationResult,
@@ -33,19 +34,22 @@ from openschedule.core.types import (
 )
 
 INSTRUCTIONS = """\
-OpenSchedule primitives for agentic schedulers. All tools are pure: same
-inputs always produce the same outputs, no I/O, no clock reads. Switch
-on the `code` field of every issue or reason — never parse strings.
+Deterministic scheduling primitives. Every tool is pure: no I/O, no clock
+reads. Switch on the `code` field of issues and reasons; never parse strings.
 
 Typical flow:
-1. list_doctrines / describe_doctrine to pick a philosophy.
-2. derive_weekly_targets (optional) and apply_session_hints to enrich tasks.
-3. derive_policy to project the doctrine + overrides into a Policy.
-4. compute_availability_windows to get free time, then feasibility_report
-   to confirm the request fits.
-5. suggest_placements per task; check_block before committing each.
-6. validate_plan on the final draft. valid==True means no error-severity
-   issues; warnings still merit attention.
+1. prepare_schedule with the user's tasks, busy windows from their calendar,
+   the planning range, their timezone, and a doctrine (see list_doctrines).
+   If feasibility.feasible is false, resolve the reasons with the user before
+   placing anything.
+2. suggest_placements per task, passing the plan so far; check_block before
+   committing each block.
+3. validate_plan on the final draft. valid means no error-severity issues;
+   warnings still merit attention.
+
+derive_policy, apply_session_hints, compute_availability_windows, and
+feasibility_report are the steps of prepare_schedule, exposed for re-running
+one step on its own.
 """
 
 
@@ -116,6 +120,21 @@ def build_server(*, host: str = "127.0.0.1", stateless: bool = False) -> FastMCP
     ) -> FeasibilityReport:
         """Up-front go/no-go report on whether tasks fit in availability."""
         return core.feasibility_report(tasks, availability, policy)
+
+    @app.tool()
+    def prepare_schedule(
+        tasks: Sequence[Task],
+        busy: Sequence[BusyWindow],
+        range: TimeRange,
+        timezone: str,
+        doctrine: DoctrineName = "default",
+        overrides: PolicyOverrides | None = None,
+    ) -> ScheduleContext:
+        """Derive policy, apply session hints, compute availability, and
+        report feasibility in one call."""
+        return core.prepare_schedule(
+            tasks, busy, range, timezone, doctrine=doctrine, overrides=overrides
+        )
 
     @app.tool()
     def suggest_placements(

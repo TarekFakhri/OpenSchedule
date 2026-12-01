@@ -579,6 +579,15 @@ class FeasibilityReport(_Frozen):
     reasons: tuple[InfeasibilityReason, ...] = ()
 
 
+class ScheduleContext(_Frozen):
+    """Everything an agent needs before placing blocks, from one call."""
+
+    policy: Policy
+    tasks: tuple[Task, ...]
+    availability: tuple[AvailabilityWindow, ...]
+    feasibility: FeasibilityReport
+
+
 class TaskCoverage(_Frozen):
     task_id: str
     scheduled_minutes: int = Field(ge=0)

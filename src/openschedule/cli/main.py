@@ -26,6 +26,7 @@ from openschedule.api.schemas import (
     DescribeDoctrineRequest,
     DescribePolicyRequest,
     FeasibilityReportRequest,
+    PrepareScheduleRequest,
     SuggestPlacementsRequest,
     ValidatePlanRequest,
 )
@@ -164,6 +165,23 @@ def feasibility_report_cmd(input: InputOption = None, pretty: PrettyOption = Tru
     """Up-front go/no-go report with structured infeasibility reasons."""
     req = _read_input(FeasibilityReportRequest, input)
     _emit(core.feasibility_report(req.tasks, req.availability, req.policy), pretty)
+
+
+@app.command("prepare-schedule")
+def prepare_schedule_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
+    """Policy, hinted tasks, availability, and feasibility in one call."""
+    req = _read_input(PrepareScheduleRequest, input)
+    _emit(
+        core.prepare_schedule(
+            req.tasks,
+            req.busy,
+            req.range,
+            req.timezone,
+            doctrine=req.doctrine,
+            overrides=req.overrides,
+        ),
+        pretty,
+    )
 
 
 # ---------------------------------------------------------------------------
