@@ -1,6 +1,6 @@
 """Validate a draft plan against busy windows, policy, and task list.
 
-``validate_plan`` never raises — every constraint violation surfaces as
+``validate_plan`` never raises; every constraint violation surfaces as
 a structured :class:`ValidationIssue` with a ``code``, severity, and a
 ``suggested_fix``. The agent decides which severities to act on.
 """

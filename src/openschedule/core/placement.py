@@ -111,9 +111,8 @@ def _hint_for(task: Task, policy: Policy) -> SessionHint | None:
 
 
 def _doctrine_min(policy: Policy) -> int:
-    # Use the smallest hint min_block as a doctrine proxy if any are set,
-    # otherwise the policy's max_consecutive_focus_minutes is too coarse —
-    # fall back to a conservative default.
+    # The smallest hinted min block stands in for the doctrine's; without
+    # hints, fall back to a conservative default.
     if policy.session_hints:
         return min(h.min_block_minutes for h in policy.session_hints)
     return 30
@@ -188,7 +187,7 @@ def _earliest_start_after_prereqs(
     block.end across all matching prereqs that *do* have a block. If a
     prereq has no scheduled block, that's a different issue (validate_plan
     will report ``prereq_unscheduled``); we don't filter all windows here
-    just because of it — letting a placement happen in parallel with an
+    just because of it. Letting a placement happen in parallel with an
     unscheduled prereq is at least sometimes the right move.
     """
     if not task.depends_on:

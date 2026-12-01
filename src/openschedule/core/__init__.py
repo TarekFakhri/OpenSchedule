@@ -1,4 +1,4 @@
-"""Pure scheduling primitives — no I/O, no LLM, no clock reads.
+"""Pure scheduling primitives: no I/O, no LLM, no clock reads.
 
 Public API is re-exported here. Transports (``openschedule.mcp``,
 ``openschedule.api``, ``openschedule.cli``) call into this module and add

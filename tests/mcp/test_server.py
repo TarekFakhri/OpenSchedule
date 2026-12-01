@@ -77,7 +77,7 @@ async def test_each_tool_has_input_and_output_schema(server: FastMCP[None]) -> N
 
 
 # ---------------------------------------------------------------------------
-# Tool calls — assert byte-equal to direct core call.
+# Tool calls: results must equal the direct core call.
 # ---------------------------------------------------------------------------
 
 

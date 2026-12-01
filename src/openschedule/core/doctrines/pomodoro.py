@@ -1,7 +1,7 @@
 """Pomodoro doctrine.
 
 Fixed 25-minute focus blocks separated by 5-minute breaks. Use for
-shallow execution work, code review, email batches — anywhere
+shallow execution work, code review, email batches, or anywhere
 consistency and momentum matter more than long uninterrupted runs.
 """
 

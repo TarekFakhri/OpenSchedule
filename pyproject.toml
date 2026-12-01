@@ -87,8 +87,8 @@ select = [
     "FURB",          # refurb
 ]
 ignore = [
-    "PLR0913",  # too many arguments — common in primitive APIs
-    "PLR2004",  # magic numbers — common in tests and policy defaults
+    "PLR0913",  # too many arguments: common in primitive APIs
+    "PLR2004",  # magic numbers: common in tests and policy defaults
 ]
 
 [tool.ruff.lint.per-file-ignores]

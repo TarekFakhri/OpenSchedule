@@ -29,7 +29,7 @@ async def test_validate_plan_output_schema_preserves_issue_discriminator(
     tools = {tool.name: tool for tool in await server.list_tools()}
     schema = tools["validate_plan"].outputSchema
     assert schema is not None
-    # The issues array should be a discriminated union — find it in $defs
+    # The issues array should be a discriminated union; find it in $defs
     # and assert there's a ValidationIssue-style schema with discriminator.
     defs = schema.get("$defs", {})
     issue_codes = {

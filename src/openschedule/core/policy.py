@@ -2,7 +2,7 @@
 
 ``derive_policy`` takes a doctrine plus optional sparse overrides and
 returns the policy used by every other primitive. It does *not*
-auto-derive weekly targets — call ``derive_weekly_targets`` explicitly
+auto-derive weekly targets; call ``derive_weekly_targets`` explicitly
 and pass the result via ``overrides.weekly_targets`` if you want them.
 This keeps the agent in control of how aggressively to plan.
 """
@@ -29,7 +29,7 @@ def derive_policy(
     Field-level merge rules:
     - Scalars on ``overrides`` replace the doctrine value.
     - List/tuple fields (``session_hints``, ``weekly_targets``) replace
-      wholesale — no element-level deep merge.
+      wholesale, with no element-level deep merge.
     """
     doc = get_doctrine(doctrine)
     o = overrides or PolicyOverrides()

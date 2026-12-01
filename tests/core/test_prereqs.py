@@ -165,7 +165,7 @@ def test_suggest_placements_no_constraint_when_no_prereq() -> None:
 
 
 def test_suggest_placements_no_constraint_when_prereq_unscheduled() -> None:
-    # If the prereq has no block, we don't filter windows — let the agent
+    # If the prereq has no block, we don't filter windows; the agent should
     # discover via validate_plan that the prereq is missing.
     task = Task(id="b", title="dep", estimated_minutes=60, depends_on=("a",))
     plan = Plan(range=WEEK)

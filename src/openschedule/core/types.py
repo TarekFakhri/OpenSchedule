@@ -1,10 +1,10 @@
-"""Frozen pydantic v2 models — the wire format for every primitive.
+"""Frozen pydantic v2 models: the wire format for every primitive.
 
 All public input and output data types live here. Models are frozen
 (``ConfigDict(frozen=True, extra="forbid")``) so they can be hashed, safely
 shared between primitives, and compared with ``==`` without surprise.
 
-Time is always tz-aware. Durations are integers in minutes — never
+Time is always tz-aware. Durations are integers in minutes, never
 ``timedelta`` on the wire.
 
 Discriminated unions (``ValidationIssue``, ``InfeasibilityReason``)
@@ -76,7 +76,7 @@ class TimeRange(_Frozen):
 class BusyWindow(_Frozen):
     """An external commitment that scheduling must avoid.
 
-    ``source`` is free-form (e.g. ``"google_calendar"``, ``"manual"``) —
+    ``source`` is free-form (e.g. ``"google_calendar"``, ``"manual"``) and
     informational only.
     """
 
@@ -224,7 +224,7 @@ class WeeklyTarget(_Frozen):
 class Doctrine(_Frozen):
     """A named scheduling philosophy with default block sizing and rules.
 
-    Doctrines are frozen constants — one per file in
+    Doctrines are frozen constants, one per file in
     ``openschedule.core.doctrines``. They're projected into a ``Policy`` by
     ``derive_policy``, which then accepts overrides.
     """

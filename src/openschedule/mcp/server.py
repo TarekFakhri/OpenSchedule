@@ -1,7 +1,7 @@
 """MCP server exposing OpenSchedule primitives as tools.
 
 Each tool is a thin wrapper that calls into ``openschedule.core``. There
-is no logic here — adding a primitive means adding a function decorated
+is no logic here; adding a primitive means adding a function decorated
 with ``@app.tool()`` whose body is one or two lines.
 """
 
