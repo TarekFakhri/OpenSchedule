@@ -2,7 +2,7 @@
 
 The highest-risk part of the transport is whether discriminated unions
 (``ValidationIssue``, ``InfeasibilityReason``) survive JSON Schema
-generation cleanly. If pydantic / FastMCP regress here, agents won't be
+generation cleanly. If pydantic or the MCP SDK regress here, agents won't be
 able to switch on ``code`` reliably.
 """
 
@@ -15,19 +15,19 @@ import pytest
 from openschedule.mcp.server import build_server
 
 if TYPE_CHECKING:
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
 
 @pytest.fixture
-def server() -> FastMCP[None]:
+def server() -> MCPServer[None]:
     return build_server()
 
 
 async def test_validate_plan_output_schema_preserves_issue_discriminator(
-    server: FastMCP[None],
+    server: MCPServer[None],
 ) -> None:
     tools = {tool.name: tool for tool in await server.list_tools()}
-    schema = tools["validate_plan"].outputSchema
+    schema = tools["validate_plan"].output_schema
     assert schema is not None
     # The issues array should be a discriminated union; find it in $defs
     # and assert there's a ValidationIssue-style schema with discriminator.
@@ -55,10 +55,10 @@ async def test_validate_plan_output_schema_preserves_issue_discriminator(
 
 
 async def test_feasibility_output_schema_preserves_reason_discriminator(
-    server: FastMCP[None],
+    server: MCPServer[None],
 ) -> None:
     tools = {tool.name: tool for tool in await server.list_tools()}
-    schema = tools["plan_schedule"].outputSchema
+    schema = tools["plan_schedule"].output_schema
     assert schema is not None
     defs = schema.get("$defs", {})
     reason_codes: set[str] = set()
@@ -87,8 +87,8 @@ async def test_feasibility_output_schema_preserves_reason_discriminator(
 
 
 async def test_every_tool_advertises_an_input_schema(
-    server: FastMCP[None],
+    server: MCPServer[None],
 ) -> None:
     for tool in await server.list_tools():
-        assert tool.inputSchema is not None, tool.name
-        assert tool.inputSchema.get("type") == "object", tool.name
+        assert tool.input_schema is not None, tool.name
+        assert tool.input_schema.get("type") == "object", tool.name

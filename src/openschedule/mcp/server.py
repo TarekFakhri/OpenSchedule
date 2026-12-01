@@ -10,9 +10,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
-from openschedule import core
+from openschedule import __version__, core
 from openschedule.core.types import (
     BusyWindow,
     DoctrineName,
@@ -45,19 +45,10 @@ _PLAN_DESCRIPTION = (
 )
 
 
-def build_server(*, host: str = "127.0.0.1", stateless: bool = False) -> FastMCP[None]:
-    """Construct the FastMCP app with the agent-facing tools registered.
-
-    ``host`` is the HTTP bind; loopback enables DNS-rebinding protection.
-    ``stateless`` serves each HTTP request independently with a JSON body,
-    which suits serverless hosts.
-    """
-    app: FastMCP[None] = FastMCP(
-        name="openschedule",
-        instructions=INSTRUCTIONS,
-        host=host,
-        stateless_http=stateless,
-        json_response=stateless,
+def build_server() -> MCPServer[None]:
+    """Construct the MCP server with the agent-facing tools registered."""
+    app: MCPServer[None] = MCPServer(
+        name="openschedule", instructions=INSTRUCTIONS, version=__version__
     )
 
     @app.tool(description=_PLAN_DESCRIPTION)

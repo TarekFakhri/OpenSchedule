@@ -1,6 +1,6 @@
 """Contract tests for the MCP server.
 
-Each tool is invoked through the FastMCP in-process API and the result
+Each tool is invoked through the MCP server in-process and the result
 is asserted equal (after JSON round-trip) to the equivalent direct
 ``openschedule.core`` call. This catches drift between the transport
 layer and the primitive layer.
@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 import pytest
+from mcp.types import CallToolResult
 
 from openschedule import core
 from openschedule.core.types import (
@@ -24,7 +25,7 @@ from openschedule.core.types import (
 from openschedule.mcp.server import build_server
 
 if TYPE_CHECKING:
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
 NYC = ZoneInfo("America/New_York")
 
@@ -38,7 +39,7 @@ POLICY = core.derive_policy(timezone="America/New_York")
 
 
 @pytest.fixture
-def server() -> FastMCP[None]:
+def server() -> MCPServer[None]:
     return build_server()
 
 
@@ -47,21 +48,21 @@ def server() -> FastMCP[None]:
 # ---------------------------------------------------------------------------
 
 
-async def test_exposes_only_the_agent_facing_tools(server: FastMCP[None]) -> None:
+async def test_exposes_only_the_agent_facing_tools(server: MCPServer[None]) -> None:
     assert {tool.name for tool in await server.list_tools()} == {"plan_schedule", "validate_plan"}
 
 
-async def test_plan_description_lists_every_doctrine(server: FastMCP[None]) -> None:
+async def test_plan_description_lists_every_doctrine(server: MCPServer[None]) -> None:
     tools = {tool.name: tool for tool in await server.list_tools()}
     description = tools["plan_schedule"].description or ""
     assert all(f"- {d.name}:" in description for d in core.list_doctrines())
 
 
-async def test_each_tool_has_input_and_output_schema(server: FastMCP[None]) -> None:
+async def test_each_tool_has_input_and_output_schema(server: MCPServer[None]) -> None:
     tools = await server.list_tools()
     for tool in tools:
-        assert tool.inputSchema, f"{tool.name} missing input schema"
-        assert tool.outputSchema, f"{tool.name} missing output schema"
+        assert tool.input_schema, f"{tool.name} missing input schema"
+        assert tool.output_schema, f"{tool.name} missing output schema"
 
 
 # ---------------------------------------------------------------------------
@@ -69,12 +70,13 @@ async def test_each_tool_has_input_and_output_schema(server: FastMCP[None]) -> N
 # ---------------------------------------------------------------------------
 
 
-async def _call(server: FastMCP[None], name: str, args: dict[str, Any]) -> Any:
-    _, structured = await server.call_tool(name, args)
-    return structured
+async def _call(server: MCPServer[None], name: str, args: dict[str, Any]) -> Any:
+    result = await server.call_tool(name, args)
+    assert isinstance(result, CallToolResult)
+    return result.structured_content
 
 
-async def test_plan_schedule_replans_from_now(server: FastMCP[None]) -> None:
+async def test_plan_schedule_replans_from_now(server: MCPServer[None]) -> None:
     tasks = [Task(id="t1", title="x", estimated_minutes=60)]
     earlier = ScheduleBlock(
         id="t1-1", title="x", task_id="t1", start=_at(2026, 5, 27, 9), end=_at(2026, 5, 27, 10)
@@ -91,7 +93,7 @@ async def test_plan_schedule_replans_from_now(server: FastMCP[None]) -> None:
     assert via_mcp["changes"] == {"kept": ["t1-1"], "removed": [], "added": []}
 
 
-async def test_plan_schedule_matches_core(server: FastMCP[None]) -> None:
+async def test_plan_schedule_matches_core(server: MCPServer[None]) -> None:
     tasks = [Task(id="t1", title="x", estimated_minutes=60)]
     args = {
         "tasks": [t.model_dump(mode="json") for t in tasks],
@@ -104,7 +106,7 @@ async def test_plan_schedule_matches_core(server: FastMCP[None]) -> None:
     assert via_mcp == via_core.model_dump(mode="json")
 
 
-async def test_validate_plan_round_trips_discriminated_union(server: FastMCP[None]) -> None:
+async def test_validate_plan_round_trips_discriminated_union(server: MCPServer[None]) -> None:
     blocks = (
         ScheduleBlock(
             id="a",

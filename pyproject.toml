@@ -23,7 +23,7 @@ classifiers = [
 dependencies = ["pydantic>=2.7"]
 
 [project.optional-dependencies]
-mcp = ["mcp>=1.23,<2"]
+mcp = ["mcp>=2.3,<3"]
 api = ["fastapi>=0.110", "uvicorn[standard]>=0.27"]
 cli = ["typer>=0.12", "rich>=13"]
 all = ["openschedule[mcp,api,cli]"]
@@ -95,7 +95,7 @@ ignore = [
 "tests/**" = ["PLR2004", "S101"]
 # Pydantic v2 needs runtime annotations for field types; TC* false-positives.
 "src/openschedule/core/types.py" = ["TC001", "TC003"]
-# FastMCP introspects type hints at runtime to generate JSON Schema.
+# The MCP SDK introspects type hints at runtime to generate JSON Schema.
 "src/openschedule/mcp/server.py" = ["TC001", "TC003"]
 # FastAPI introspects type hints at runtime for request models / OpenAPI.
 "src/openschedule/api/app.py" = ["TC001", "TC003"]
