@@ -27,20 +27,23 @@ uv run pre-commit run --all-files
 Run a transport locally:
 
 ```bash
-uv run python -m openschedule.mcp     # stdio MCP server
-uv run python -m openschedule.api     # REST API on 127.0.0.1:8000
-uv run openschedule --help            # CLI
+uv run openschedule-mcp                     # stdio MCP server
+uv run openschedule-mcp --transport http    # streamable HTTP on 127.0.0.1:8000/mcp
+uv run openschedule-api                     # REST API on 127.0.0.1:8000
+uv run openschedule --help                  # CLI
 ```
 
 ## Architecture
 
 `src/openschedule/` is split into a pure `core/` package and three transport packages (`mcp/`, `api/`, `cli/`) that are thin wrappers calling into core. **All logic lives in `core/`. Any logic in a transport is a bug.**
 
-- `core/types.py` — frozen pydantic v2 models (Task, BusyWindow, Plan, Policy, Doctrine, AvailabilityWindow, RankedSlot, …).
-- `core/errors.py` — discriminated-union error variants (`InfeasibilityReason`, `ValidationIssue`) with `Field(discriminator="code")` so agents switch on enum codes, not strings.
+- `core/types.py` — frozen pydantic v2 models, including the `InfeasibilityReason` and `ValidationIssue` discriminated unions (`Field(discriminator="code")`) so agents switch on codes, not strings.
+- `core/errors.py` — the few exceptions that genuinely raise (e.g. `UnknownDoctrineError`).
 - `core/time.py` — pure datetime/interval helpers. No clock reads.
 - `core/doctrines/` — one frozen `Doctrine` constant per file (`default`, `pomodoro`, `ultradian`, `deep_work`, `buffered`).
-- `core/{discovery,policy,hints,availability,feasibility,placement,check,validate,describe}.py` — one primitive per file (mostly).
+- `core/{discovery,policy,hints,availability,feasibility,prepare,placement,check,validate,describe}.py` — one primitive per file (mostly).
+- `asgi.py` — loopback-or-API-key bind guard and bearer-token middleware shared by the HTTP transports. `OPENSCHEDULE_API_KEY` is read only in entrypoints.
+- `mcp/hosted.py` — module-level ASGI app for serverless hosts (Vercel via `[tool.vercel]`); refuses to load without a key.
 
 Determinism invariants (don't break these):
 
@@ -52,7 +55,7 @@ Determinism invariants (don't break these):
 ## Adding a primitive
 
 1. Add the input/output pydantic models to `core/types.py` (frozen, `extra="forbid"`).
-2. Add error variants (if any) to `core/errors.py` with a unique `code` Literal.
+2. Add issue or reason variants (if any) to their union in `core/types.py` with a unique `code` Literal.
 3. Implement the function in a new file under `core/` (one primitive per file unless trivially related).
 4. Add unit tests under `tests/core/` and a contract test per transport under `tests/{mcp,api,cli}/`.
 5. Register the primitive in `src/openschedule/mcp/server.py`, `src/openschedule/api/app.py`, and `src/openschedule/cli/main.py`. The transport additions are 5–10 lines each.
@@ -73,4 +76,4 @@ Determinism invariants (don't break these):
 - Any LLM call inside the library. (Agents in harnesses do planning.)
 - Persistence / run log. (Agents have conversation context; if persistence is needed it lives in the harness.)
 - Calendar/Notion/Obsidian adapters. (Bring your own MCP.)
-- HTTP MCP transport, REST auth. (v0.2.)
+- OAuth. (Bearer API keys only.)

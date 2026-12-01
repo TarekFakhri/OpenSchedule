@@ -1,68 +1,82 @@
 # OpenSchedule
 
-> Model-free scheduling primitives for agentic schedulers — exposed via MCP, REST, and CLI.
+Deterministic scheduling primitives for AI agents, served over MCP, REST, and a CLI.
 
-[![CI](https://img.shields.io/badge/CI-passing-brightgreen)](.github/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
-[![Ruff](https://img.shields.io/badge/lint-ruff-46aef7)](https://docs.astral.sh/ruff/)
-[![Mypy](https://img.shields.io/badge/types-mypy%20strict-2A6DB2)](https://www.mypy-lang.org/)
+[![CI](https://github.com/TarekFakhri/OpenSchedule/actions/workflows/ci.yml/badge.svg)](https://github.com/TarekFakhri/OpenSchedule/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-OpenSchedule is the deterministic substrate an agent reasons over when it plans your week. It does not call an LLM. It does not own your calendar or your notes. It exposes eleven pure primitives — derive a policy, compute availability, rank placements, validate a plan — that an agent in your harness (Claude Code, Claude Cowork, your custom Claude Agent SDK script) calls to avoid scheduling mistakes and plan according to a chosen *doctrine* (default, pomodoro, ultradian, deep_work, buffered).
+Your agent already reads your calendar and talks to you. OpenSchedule does
+the part it shouldn't improvise: finding free time, checking that the work
+fits, ranking where each block goes, and validating the finished plan
+against your rules. Every function is pure, with no model calls, I/O, or
+clock reads, so the same inputs always give the same answer.
 
-Pair it with a calendar MCP and a notes MCP. Bring your own.
+## How an agent uses it
 
-## Why no LLM in the library
+You text an assistant like [Poke](https://poke.com): *"Next three days:
+finish the review slides, rehearse once they're done, file taxes by
+Thursday, gym twice."*
 
-The library is the part you can trust without prompting. Every function is `(inputs) -> output`: same inputs always produce the same outputs, no I/O, no clock reads, no model calls. Frontier models in agentic harnesses are already better at the planning step than a bespoke prompt + retry loop, and your calendar/notes provider already has an MCP. What's left for OpenSchedule to add is the deterministic constraint logic an agent shouldn't have to re-derive in-prompt every run.
+```
+calendar.list_events(...)                         busy windows
+openschedule.prepare_schedule(tasks, busy, ...)   policy, free time, feasibility
+    infeasible? ask the user what to drop or move
+openschedule.suggest_placements(task, ...)        ranked slots, per task
+openschedule.check_block(candidate, ...)          before committing each block
+openschedule.validate_plan(plan, ...)             final pass
+calendar.create_event(...)                        per block
+```
+
+The agent supplies judgment and conversation. OpenSchedule guarantees that
+rehearsal never lands before the slides, nothing overlaps a meeting, and
+blocks respect the chosen doctrine's sizes, breaks, and waking hours.
+Issues come back as typed variants with a `code` to switch on and a
+`suggested_fix` to show the user.
 
 ## Primitives
 
 | | |
 |---|---|
+| `prepare_schedule` | policy, hinted tasks, availability, and feasibility in one call |
 | `list_doctrines`, `describe_doctrine` | enumerate scheduling philosophies |
-| `derive_weekly_targets` | aggregate per-task minute requests into per-category targets |
-| `derive_policy` | project a doctrine + sparse overrides into a `Policy` |
-| `apply_session_hints` | enrich tasks with doctrine block sizes (idempotent) |
-| `compute_availability_windows` | annotated free intervals: time-of-day, weekend, preceded/succeeded by busy, fits-min-block-for, suggested-split |
-| `feasibility_report` | up-front go/no-go with structured `InfeasibilityReason` variants |
-| `suggest_placements` | rank candidate slots for one task with `PlacementReason` codes |
-| `check_block` | per-block pre-flight; offers alternatives when a candidate fails |
-| `validate_plan` | full-plan check; returns structured `ValidationIssue` variants — never raises |
-| `describe_policy` | structured human-readable summary |
+| `derive_policy` | project a doctrine and sparse overrides into a `Policy` |
+| `derive_weekly_targets` | roll per-task minutes up into per-category targets |
+| `apply_session_hints` | fill block sizes from the doctrine |
+| `compute_availability_windows` | annotated free intervals |
+| `feasibility_report` | go/no-go with structured reasons |
+| `suggest_placements` | ranked slots for one task, with reason codes |
+| `check_block` | pre-flight one block and offer alternatives |
+| `validate_plan` | full-plan check; never raises |
+| `describe_policy` | human-readable policy summary |
 
-Switch on the `code` field of every issue and reason. **Never parse strings.**
-
-See [`docs/primitives.md`](docs/primitives.md) for signatures and examples.
+Signatures and issue codes: [`docs/primitives.md`](docs/primitives.md).
 
 ## Doctrines
 
-| Doctrine | Use when |
-|---|---|
-| `default` | balanced defaults — start here |
-| `pomodoro` | shallow execution work; consistency beats deep focus |
-| `ultradian` | 90-minute focus + 20-minute recovery cycles |
-| `deep_work` | weeks dominated by cognitively demanding tasks |
-| `buffered` | interrupt-heavy weeks; 15-minute transition buffers |
+`default`, `pomodoro`, `ultradian`, `deep_work`, and `buffered` set block
+sizes, breaks, buffers, and weekend rules. See
+[`docs/doctrines.md`](docs/doctrines.md).
 
-See [`docs/doctrines.md`](docs/doctrines.md) for the full hint matrix.
+## Connect
 
-## Install
+**Poke or any remote MCP client.** Deploy to Vercel's free tier, set
+`OPENSCHEDULE_API_KEY`, and add `https://<project>.vercel.app/mcp` with
+that key as a bearer token.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FTarekFakhri%2FOpenSchedule&env=OPENSCHEDULE_API_KEY&envDescription=Bearer%20token%20that%20MCP%20clients%20must%20send)
+
+**Claude Code and other local clients:**
 
 ```bash
-# Claude Code (recommended)
-claude mcp add openschedule -- uvx openschedule-mcp
-
-# Python library
-pip install openschedule
-
-# With the MCP server / REST API / CLI
-pip install 'openschedule[all]'
+claude mcp add openschedule -- \
+    uvx --from "openschedule[mcp] @ git+https://github.com/TarekFakhri/OpenSchedule" openschedule-mcp
 ```
 
-See [`docs/transports.md`](docs/transports.md) for Claude Cowork, REST, and CLI install paths.
+Tunnels, REST, the CLI, and library installs are covered in
+[`docs/transports.md`](docs/transports.md).
 
-## 60-second example
+## Example
 
 ```python
 from datetime import datetime
@@ -73,81 +87,44 @@ from openschedule.core.types import BusyWindow, Task, TimeRange
 
 NYC = ZoneInfo("America/New_York")
 
-tasks = (
-    Task(id="piano", title="Piano warmup", category="Piano", desired_total_minutes=180),
-    Task(id="design", title="Draft design doc", category="Spanish", estimated_minutes=120),
+
+def at(day: int, hour: int = 0) -> datetime:
+    return datetime(2026, 5, day, hour, tzinfo=NYC)
+
+
+context = core.prepare_schedule(
+    tasks=[
+        Task(id="slides", title="Finish review slides", estimated_minutes=180),
+        Task(id="rehearse", title="Rehearse", estimated_minutes=60, depends_on=("slides",)),
+    ],
+    busy=[BusyWindow(start=at(25, 9), end=at(25, 17), title="Work")],
+    range=TimeRange(start=at(25), end=at(28)),
+    timezone="America/New_York",
+    doctrine="ultradian",
 )
-busy = (
-    BusyWindow(
-        start=datetime(2026, 5, 25, 13, tzinfo=NYC),
-        end=datetime(2026, 5, 25, 14, tzinfo=NYC),
-        title="1:1",
-    ),
-)
-week = TimeRange(
-    start=datetime(2026, 5, 25, tzinfo=NYC),
-    end=datetime(2026, 6, 1, tzinfo=NYC),
-)
+print("feasible:", context.feasibility.feasible)
 
-policy = core.derive_policy(timezone="America/New_York", doctrine="deep_work")
-windows = core.compute_availability_windows(busy, week, policy)
-report = core.feasibility_report(tasks, windows, policy)
-
-print("feasible:", report.feasible, "gap_minutes:", report.gap_minutes)
-for slot in core.suggest_placements(tasks[0], windows, policy, limit=3):
-    print(f"{slot.start} score={slot.score:.2f}")
+slides = context.tasks[0]
+for slot in core.suggest_placements(slides, context.availability, context.policy, limit=3):
+    print(slot.start, slot.end, round(slot.score, 2))
 ```
 
-Same code from the agent's perspective in an MCP-enabled harness:
+## Design
 
-```
-Agent: list_tasks_in_notion("ENG-2026-Q2")
-Agent: list_busy_windows_in_calendar("primary", week_start, week_end)
-Agent: openschedule.derive_policy(timezone="America/New_York", doctrine="deep_work")
-Agent: openschedule.compute_availability_windows(...)
-Agent: openschedule.feasibility_report(...)
-Agent: openschedule.suggest_placements(...)  # per task
-Agent: openschedule.check_block(...)         # before committing each
-Agent: openschedule.validate_plan(...)       # final pass
-Agent: create_event_in_calendar(...)         # per block
-Agent: create_page_in_notion(plan_summary)
-```
+All logic lives in a pure `core` package of frozen pydantic models and
+functions; the MCP, REST, and CLI transports are thin wrappers over it.
+See [`docs/architecture.md`](docs/architecture.md).
 
-OpenSchedule never touches your calendar or notes. **Bring your own MCP.**
-
-## Architecture in one diagram
-
-```
-                 ┌────────────────────────────────────────────────┐
-                 │                openschedule.core               │
-                 │  pure functions · frozen pydantic v2 models    │
-                 │  no I/O · no LLM · no clock reads              │
-                 └────────────┬───────────────────────────────────┘
-                              │
-              ┌───────────────┼───────────────┐
-              │               │               │
-        ┌─────▼─────┐    ┌────▼────┐    ┌─────▼─────┐
-        │   mcp/    │    │   api/  │    │   cli/    │
-        │  stdio    │    │ FastAPI │    │  Typer    │
-        └───────────┘    └─────────┘    └───────────┘
-```
-
-[`docs/architecture.md`](docs/architecture.md) covers the determinism invariants and the runbook for adding a primitive.
-
-## Develop
+## Development
 
 ```bash
 uv sync
-uv run pytest                     # 205 tests
-uv run ruff check                 # lint
-uv run mypy                       # mypy --strict
-uv run pre-commit install         # one-time
+uv run pytest
+uv run ruff check && uv run ruff format --check
+uv run mypy
+uv run pre-commit install
 ```
-
-Each commit on `main` ships in a green state: tests pass, ruff clean, mypy strict clean. CI runs on Python 3.12 and 3.13 across Linux and macOS.
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE).
-
-The legacy v1 implementation (LLM-wrapper scheduler with Google Calendar / Notion adapters) lives at git tag `v1`.
+[MIT](LICENSE)

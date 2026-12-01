@@ -54,9 +54,9 @@ openschedule-mcp = "openschedule.mcp.__main__:main"
 openschedule-api = "openschedule.api.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/tarekfakhri/OpenSchedule"
-Repository = "https://github.com/tarekfakhri/OpenSchedule"
-Issues = "https://github.com/tarekfakhri/OpenSchedule/issues"
+Homepage = "https://github.com/TarekFakhri/OpenSchedule"
+Repository = "https://github.com/TarekFakhri/OpenSchedule"
+Issues = "https://github.com/TarekFakhri/OpenSchedule/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/openschedule"]
