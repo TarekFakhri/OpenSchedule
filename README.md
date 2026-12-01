@@ -137,7 +137,7 @@ OpenSchedule never touches your calendar or notes. **Bring your own MCP.**
 ## Develop
 
 ```bash
-uv sync --extra dev
+uv sync
 uv run pytest                     # 205 tests
 uv run ruff check                 # lint
 uv run mypy                       # mypy --strict

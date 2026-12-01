@@ -13,7 +13,7 @@ The legacy v1 implementation (custom OpenAI planner, Google Calendar adapter, No
 This project uses **uv** for environment and dependency management.
 
 ```bash
-uv sync --extra dev          # install everything for development
+uv sync                     # install everything for development
 uv run pytest                # tests
 uv run pytest -k test_name   # one test
 uv run ruff check            # lint
