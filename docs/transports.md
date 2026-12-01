@@ -79,11 +79,13 @@ curl -s -X POST http://127.0.0.1:8000/v1/derive_policy \
 Routes: `GET /v1/list_doctrines`, `POST /v1/<every_other_primitive>`,
 plus `GET /healthz`. Every response carries an `x-request-id` header.
 
-The server has **no built-in authentication**. It refuses to bind
-`0.0.0.0` unless you set `OPENSCHEDULE_API_AUTH=<anything>` to
-acknowledge that auth is your problem (e.g. behind a reverse proxy with
-its own auth). For most users the right deployment is **don't** —
-import from Python, use the CLI, or use the MCP server.
+Set `OPENSCHEDULE_API_KEY` to require `Authorization: Bearer <key>` on
+every route except `/healthz`. Binding anything other than loopback
+without a key is refused:
+
+```bash
+OPENSCHEDULE_API_KEY=... uv run python -m openschedule.api --host 0.0.0.0
+```
 
 ## CLI
 

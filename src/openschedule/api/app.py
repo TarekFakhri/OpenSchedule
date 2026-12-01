@@ -4,18 +4,14 @@ Each route is one POST per primitive. Request/response shapes come
 straight from ``openschedule.core.types`` (and the request envelopes in
 :mod:`openschedule.api.schemas`).
 
-Safety: the app refuses to bind to ``0.0.0.0`` unless an explicit auth
-mechanism is configured. There is none in v1 — the REST transport is
-designed for local dev and containers behind your own auth.
+Passing ``api_key`` gates every route except ``/healthz`` behind
+``Authorization: Bearer <api_key>``.
 """
 
 from __future__ import annotations
 
-import os
 import uuid
 from collections.abc import Awaitable, Callable
-from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -34,6 +30,7 @@ from openschedule.api.schemas import (
     SuggestPlacementsRequest,
     ValidatePlanRequest,
 )
+from openschedule.asgi import BearerAuthMiddleware
 from openschedule.core.errors import UnknownDoctrineError
 from openschedule.core.types import (
     AvailabilityWindow,
@@ -49,28 +46,10 @@ from openschedule.core.types import (
     WeeklyTarget,
 )
 
-if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
-
 REQUEST_ID_HEADER = "x-request-id"
 
 
-def _safe_host(host: str | None) -> None:
-    if host == "0.0.0.0" and not os.environ.get("OPENSCHEDULE_API_AUTH"):
-        raise RuntimeError(
-            "OpenSchedule REST refuses to bind 0.0.0.0 without OPENSCHEDULE_API_AUTH "
-            "explicitly set. The REST transport is designed for local dev and "
-            "containers behind your own auth; it has no built-in authentication."
-        )
-
-
-@asynccontextmanager
-async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
-    _safe_host(os.environ.get("OPENSCHEDULE_API_HOST"))
-    yield
-
-
-def create_app() -> FastAPI:
+def create_app(api_key: str | None = None) -> FastAPI:
     """Construct the FastAPI app with every primitive registered."""
     app = FastAPI(
         title="OpenSchedule",
@@ -78,9 +57,12 @@ def create_app() -> FastAPI:
         description=(
             "Pure scheduling primitives. No LLM calls; the agent in your harness does the planning."
         ),
-        lifespan=_lifespan,
     )
 
+    if api_key:
+        app.add_middleware(
+            BearerAuthMiddleware, api_key=api_key, public_paths=frozenset({"/healthz"})
+        )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost", "http://127.0.0.1"],
