@@ -308,3 +308,21 @@ def test_deadline_missed_error() -> None:
     result = validate_plan(plan, [], POLICY, tasks)
     assert not result.valid
     assert any(issue.code == "deadline_missed" for issue in result.issues)
+
+
+def test_separate_days_flags_two_sessions_on_one_day() -> None:
+    gym = Task(
+        id="gym", title="Gym", estimated_minutes=60, desired_occurrences=2, separate_days=True
+    )
+    blocks = (
+        ScheduleBlock(
+            id="a", title="Gym", task_id="gym", start=_at(2026, 5, 25, 8), end=_at(2026, 5, 25, 9)
+        ),
+        ScheduleBlock(
+            id="b", title="Gym", task_id="gym", start=_at(2026, 5, 25, 18), end=_at(2026, 5, 25, 19)
+        ),
+    )
+    result = validate_plan(Plan(range=WEEK, blocks=blocks), [], POLICY, [gym])
+    [issue] = [i for i in result.issues if i.code == "same_day"]
+    assert (issue.block_id, issue.other_block_id) == ("b", "a")
+    assert not result.valid

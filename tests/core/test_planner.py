@@ -239,11 +239,26 @@ def test_prerequisite_moves_earlier_to_make_room_for_its_dependent() -> None:
     assert result.validation.valid
 
 
-def test_repeated_task_never_doubles_up_on_a_day() -> None:
-    gym = Task(id="gym", title="Gym", estimated_minutes=60, desired_occurrences=2)
+def test_separate_days_never_doubles_up() -> None:
+    gym = Task(
+        id="gym", title="Gym", estimated_minutes=60, desired_occurrences=2, separate_days=True
+    )
     result = core.plan_schedule((gym,), (), MONDAY, TZ)
     assert len(_blocks(result, "gym")) == 1
     assert [u.task_id for u in result.unplaced] == ["gym"]
+
+
+def test_sessions_may_share_a_day_unless_told_otherwise() -> None:
+    study = Task(id="study", title="Study", estimated_minutes=45, desired_occurrences=3)
+    result = core.plan_schedule((study,), (), MONDAY, TZ)
+    assert len(_blocks(result, "study")) == 3
+    assert result.validation.valid
+
+
+def test_sessions_spread_across_days_when_there_is_room() -> None:
+    study = Task(id="study", title="Study", estimated_minutes=45, desired_occurrences=3)
+    days = {b.start.date() for b in _blocks(core.plan_schedule((study,), (), WEEK, TZ), "study")}
+    assert len(days) == 3
 
 
 def test_dependent_stays_put_when_its_prerequisite_is_displaced() -> None:

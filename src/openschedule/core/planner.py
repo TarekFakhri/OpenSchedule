@@ -289,12 +289,16 @@ def _urgency(task: Task) -> tuple[bool, float, int, str]:
 def _pick(
     task: Task, slots: Sequence[RankedSlot], blocks: Sequence[ScheduleBlock], tz: ZoneInfo
 ) -> RankedSlot:
-    """Best-scoring slot, with ties going to the lightest day and then the
+    """Best-scoring slot, on a day the task doesn't occupy yet if it repeats
+    and one is offered, with ties going to the lightest day and then the
     earliest start."""
 
     def day(when: datetime) -> date:
         return when.astimezone(tz).date()
 
+    if task.desired_occurrences is not None:
+        used = {day(b.start) for b in blocks if b.task_id == task.id}
+        slots = [s for s in slots if day(s.start) not in used] or slots
     load: Counter[date] = Counter()
     for block in blocks:
         load[day(block.start)] += block.duration_minutes

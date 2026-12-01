@@ -149,6 +149,7 @@ class Task(_Frozen):
     latest_end: datetime | None = None
     desired_total_minutes: int | None = Field(default=None, gt=0)
     desired_occurrences: int | None = Field(default=None, gt=0)
+    separate_days: bool = False  # occurrences never share a day
     preference: SchedulingPreference | None = None
     depends_on: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
@@ -528,6 +529,13 @@ class WeekendCapIssue(_ValidationIssueBase):
     cap_minutes: int = Field(ge=0)
 
 
+class SameDayIssue(_ValidationIssueBase):
+    code: Literal["same_day"] = "same_day"
+    task_id: str
+    block_id: str
+    other_block_id: str
+
+
 class WeeklyTargetExceededIssue(_ValidationIssueBase):
     code: Literal["weekly_target_exceeded"] = "weekly_target_exceeded"
     category: str
@@ -580,6 +588,7 @@ ValidationIssue = Annotated[
     | UnknownCategoryIssue
     | TaskUncoveredIssue
     | DeadlineMissedIssue
+    | SameDayIssue
     | PrereqViolationIssue,
     Field(discriminator="code"),
 ]

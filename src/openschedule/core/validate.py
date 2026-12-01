@@ -26,6 +26,7 @@ from openschedule.core.types import (
     OverlapIssue,
     OversizedBlockIssue,
     PrereqViolationIssue,
+    SameDayIssue,
     ShortBreakIssue,
     TaskCoverage,
     TaskUncoveredIssue,
@@ -37,7 +38,7 @@ from openschedule.core.types import (
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from datetime import datetime
+    from datetime import date, datetime
 
     from openschedule.core.types import (
         BusyWindow,
@@ -71,6 +72,7 @@ def validate_plan(
     issues.extend(_task_uncovered_issues(coverage))
     issues.extend(_deadline_missed_issues(plan.blocks, tasks))
     issues.extend(_prereq_violation_issues(plan.blocks, tasks))
+    issues.extend(_same_day_issues(plan.blocks, tasks, policy))
 
     valid = not any(issue.severity == "error" for issue in issues)
     return ValidationResult(valid=valid, issues=tuple(issues), coverage=coverage)
@@ -489,4 +491,32 @@ def _prereq_violation_issues(
                         reason="prereq_after_block",
                     )
                 )
+    return issues
+
+
+def _same_day_issues(
+    blocks: Sequence[ScheduleBlock],
+    tasks: Sequence[Task],
+    policy: Policy,
+) -> list[ValidationIssue]:
+    tz = ZoneInfo(policy.timezone)
+    separate = {t.id for t in tasks if t.separate_days}
+    seen: dict[tuple[str | None, date], ScheduleBlock] = {}
+    issues: list[ValidationIssue] = []
+    for block in sorted(blocks, key=lambda b: b.start):
+        if block.task_id not in separate:
+            continue
+        key = (block.task_id, block.start.astimezone(tz).date())
+        first = seen.setdefault(key, block)
+        if first is not block:
+            issues.append(
+                SameDayIssue(
+                    severity="error",
+                    details=f"{block.id!r} and {first.id!r} are both on {key[1]}.",
+                    suggested_fix="Move one session to a day without one.",
+                    task_id=block.task_id,
+                    block_id=block.id,
+                    other_block_id=first.id,
+                )
+            )
     return issues

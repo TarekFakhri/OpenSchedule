@@ -64,8 +64,8 @@ def suggest_placements(
     ``min_break_minutes + transition_buffer_minutes`` from planned blocks and
     adjacent busy windows, starts after the task's prereqs and
     ``earliest_start``, ends by its deadline and ``latest_end``, and stays
-    within the policy's weekend allowance. Each occurrence of a repeated task
-    goes on a day the task doesn't already use.
+    within the policy's weekend allowance. Occurrences of a task with
+    ``separate_days`` go on days the task doesn't already use.
     """
     blocks = current_plan.blocks if current_plan is not None else ()
     preferred = _effective_preferred_block(task, policy)
@@ -84,7 +84,7 @@ def suggest_placements(
     candidates: list[RankedSlot] = []
     taken_days = (
         {b.start.astimezone(tz).date() for b in blocks if b.task_id == task.id}
-        if task.desired_occurrences is not None
+        if task.separate_days
         else set()
     )
     for window in availability:

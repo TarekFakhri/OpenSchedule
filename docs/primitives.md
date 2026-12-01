@@ -15,7 +15,8 @@ Place every task and return `{policy, plan, changes, unplaced,
 feasibility, validation}`. Tasks go in dependency order, earliest deadline
 first, then by priority; each block takes the best `suggest_placements`
 slot, with ties going to the lightest day. Repeated tasks spread across
-days.
+days when there is room; set `separate_days` on a task whose sessions
+must never share a day.
 
 Describe the calendar as it is: `busy` for other commitments,
 `fixed_blocks` for task blocks that must stay, and `movable_blocks` for an
@@ -204,6 +205,7 @@ structured `ValidationIssue`.
 | `task_uncovered` | info | task with `desired_*` minutes not fully scheduled |
 | `deadline_missed` | error | a block ends after its task's deadline |
 | `prereq_violation` | error | a block starts before a prereq task's last block ends, or a prereq has no scheduled block |
+| `same_day` | error | two sessions of a `separate_days` task share a day |
 
 `ValidationResult.valid` is true iff no issue has severity `error`.
 `coverage` is one `TaskCoverage` per task (`scheduled_minutes`,
