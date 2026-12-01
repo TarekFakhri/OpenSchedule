@@ -12,23 +12,22 @@ weekend rules. The agent picks one (or the user does), and
 | `deep_work` | 90 | 120 | 240 | 30 | 240 | 10 | no |
 | `buffered` | 30 | 45 | 60 | 15 | 120 | 15 | yes (2h cap) |
 
-All durations are minutes. "Buffer" is `transition_buffer_minutes` —
-extra space the agent should leave around each block on top of the
-break. "Focus cap" is `max_consecutive_focus_minutes` — windows longer
-than this get a `suggested_split_minutes` annotation.
+All durations are minutes. **Buffer** is `transition_buffer_minutes`,
+extra space to leave around each block on top of the break. **Focus
+cap** is `max_consecutive_focus_minutes`; longer windows get a
+`suggested_split_minutes` annotation.
 
 ## When to pick which
 
-- **`default`** — start here. Balanced for a generalist week.
-- **`pomodoro`** — shallow execution work where consistency beats deep
-  focus. Email batches, code review, repetitive tasks.
-- **`ultradian`** — sustained focus tasks with predictable recovery.
-  Aligned with the body's natural ultradian rhythm. Writing, design,
-  research.
-- **`deep_work`** — weeks dominated by cognitively demanding tasks.
-  Long uninterrupted blocks, no weekend work.
-- **`buffered`** — interrupt-heavy weeks. Each block ships with a
-  15-minute transition buffer to prevent cascading delays.
+- **`default`**: balanced for a generalist week. Start here.
+- **`pomodoro`**: shallow execution work where consistency beats depth,
+  such as email, code review, and repetitive tasks.
+- **`ultradian`**: sustained focus in 90-minute cycles with recovery
+  breaks. Writing, design, research.
+- **`deep_work`**: weeks dominated by demanding work. Long uninterrupted
+  blocks and no weekend work.
+- **`buffered`**: interrupt-heavy weeks. A 15-minute buffer around each
+  block keeps delays from cascading.
 
 ## Composing with overrides
 
@@ -45,18 +44,18 @@ policy = core.derive_policy(
     overrides=PolicyOverrides(
         bedtime="23:00",
         weekly_targets=(
-            WeeklyTarget(category="Piano", target_minutes=180, priority="must"),
+            WeeklyTarget(category="Writing", target_minutes=240, priority="must"),
         ),
-        custom_notes="ramp up before the recital Thursday",
+        custom_notes="Protect mornings for writing.",
     ),
 )
 ```
 
 ## Adding a doctrine
 
-1. Add a new file under `src/openschedule/core/doctrines/`. It should
-   export a single frozen `Doctrine` constant.
-2. Register it in `src/openschedule/core/doctrines/__init__.py` and add
-   the name to the `DoctrineName` `Literal` in `core/types.py`.
-3. Document the numbers in this file.
-4. Add a row to the matrix above.
+1. Add a module under `src/openschedule/core/doctrines/` exporting one
+   frozen `Doctrine` constant.
+2. Register it in `core/doctrines/__init__.py` and add its name to the
+   `DoctrineName` literal in `core/types.py`.
+3. Add a row to the table above. `tests/test_docs.py` fails until the
+   row matches the constant.

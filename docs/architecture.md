@@ -1,8 +1,7 @@
 # Architecture
 
-OpenSchedule is split into a pure **`core/`** package and three transports
-that wrap it. Every primitive lives in `core/`. Transports add no logic —
-just shape translation. **If you find logic in a transport, that's a bug.**
+All logic lives in the pure `core/` package. The three transports only
+translate shapes, so logic found in a transport is a bug.
 
 ```
                  ┌────────────────────────────────────────────────┐
@@ -10,86 +9,63 @@ just shape translation. **If you find logic in a transport, that's a bug.**
                  │                                                │
                  │  types · time · doctrines/ · discovery         │
                  │  policy · weekly_targets · hints · availability│
-                 │  feasibility · placement · check · validate    │
-                 │  describe                                      │
+                 │  feasibility · prepare · placement · check     │
+                 │  validate · describe                           │
                  └────────────┬───────────────────────────────────┘
-                              │  (pure functions, no I/O)
+                              │  pure functions, no I/O
               ┌───────────────┼───────────────┐
               │               │               │
         ┌─────▼─────┐    ┌────▼────┐    ┌─────▼─────┐
         │   mcp/    │    │   api/  │    │   cli/    │
-        │  stdio    │    │ FastAPI │    │  Typer    │
+        │stdio, HTTP│    │ FastAPI │    │   Typer   │
         └───────────┘    └─────────┘    └───────────┘
 ```
 
-## Determinism invariants
+`openschedule.asgi` holds the bind and bearer-token guards shared by the
+two HTTP transports.
 
-These are the load-bearing properties that let agents trust this library:
+## Invariants
 
-1. **Pure functions only.** Every primitive is `(inputs) -> output`. No I/O,
-   no globals, no env reads, no `datetime.now()` calls. The agent supplies
-   any "now" it needs.
-2. **Tz-aware time everywhere.** All datetimes carry tzinfo. Timezone is a
-   required field on `Policy`, not a process-level config.
-3. **Frozen, hashable models.** Inputs and outputs are frozen pydantic v2
+1. **Pure functions.** Every primitive is `(inputs) -> output`: no I/O,
+   globals, env reads, or `datetime.now()`. Callers supply any "now".
+2. **Tz-aware time.** Every datetime carries tzinfo, and the timezone is
+   a required `Policy` field rather than process config.
+3. **Frozen models.** Inputs and outputs are frozen pydantic v2 models
    with `extra="forbid"`.
-4. **Discriminated unions for issues.** `ValidationIssue` and
-   `InfeasibilityReason` are `Annotated[..., Field(discriminator="code")]`.
-   Switch on `code`, never parse strings.
-5. **Closed `Literal` enums** for doctrine names, time-of-day, weekday,
-   severity. Adding a value is a deliberate API change.
-6. **Free-form category strings.** Categories aren't enumerated; typos
-   surface as `UnknownCategoryIssue` (severity `warn`) from `validate_plan`,
-   not as input rejection.
+4. **Discriminated unions.** `ValidationIssue` and `InfeasibilityReason`
+   discriminate on `code`, so callers switch on it instead of parsing
+   strings.
+5. **Closed `Literal` enums** for doctrine names, time of day, weekday,
+   and severity. Adding a value is a deliberate API change.
+6. **Free-form categories.** Typos surface as `UnknownCategoryIssue` from
+   `validate_plan` rather than as input rejection.
 
-## How a request flows
+## Request flow
 
-For an MCP tool call, an HTTP POST, or a CLI invocation, the path is the
-same:
-
-```
-Transport receives request
-      ↓
-Pydantic parses into a typed model (rejects extras / wrong types)
-      ↓
-Transport calls openschedule.core.<primitive>(...)
-      ↓
-core function runs deterministic logic, returns frozen pydantic
-      ↓
-Transport serializes via model_dump_json() → wire
-```
+Every transport follows the same path: pydantic parses the request into
+typed models, the transport calls `openschedule.core.<primitive>`, and
+the frozen result is serialized back to JSON.
 
 ## Adding a primitive
 
-1. Add the input/output models to `core/types.py`. Frozen, `extra="forbid"`.
-2. If the primitive can produce structured issues or reasons, add a new
-   variant to the appropriate discriminated union (use a unique `code`
-   `Literal`).
-3. Implement the function in a new file under `core/`. One primitive per
-   file unless trivially related. Re-export it from `core/__init__.py`.
-4. Add unit tests under `tests/core/`. Use JSON fixtures for non-trivial
-   inputs.
-5. Wire it into the three transports:
-   - `src/openschedule/mcp/server.py` — one `@app.tool()` decorated function.
-   - `src/openschedule/api/app.py` — one `POST /v1/<name>` route + a
-     request envelope in `api/schemas.py`.
-   - `src/openschedule/cli/main.py` — one `@app.command("kebab-name")`.
-   The transport wrappers should be one or two lines each.
-6. Add a section to `docs/primitives.md` and a contract test
-   (`tests/mcp/test_server.py`, `tests/api/test_routes.py`,
-   `tests/cli/test_commands.py`).
+1. Add input and output models to `core/types.py`.
+2. Add any new issue or reason variants to their union with a unique
+   `code` literal.
+3. Implement the function in a new `core/` module and re-export it from
+   `core/__init__.py`.
+4. Add unit tests under `tests/core/`.
+5. Register it in `mcp/server.py`, `api/app.py` (with a request envelope
+   in `api/schemas.py`), and `cli/main.py`, each a one- or two-line
+   wrapper, with a contract test per transport.
+6. Document it in `docs/primitives.md`.
 
-## No persistence — by design
+## Stateless by design
 
-OpenSchedule is stateless. There is no run log, no per-user config file,
-no database. The agent in your harness has conversation context; if you
-need to remember last week's plan, persist it in your harness or your
-calendar / notes / Obsidian / Notion. Pulling that responsibility into
-this library would force every consumer to adopt our schema and storage.
+There is no run log, config file, or database. The agent keeps context
+across turns, and anything worth remembering belongs in its calendar or
+notes. Owning storage would force every consumer onto one schema.
 
-## No LLM calls — by design
+## Model-free by design
 
-There are no LLM calls anywhere in OpenSchedule. The library is the
-deterministic substrate the agent reasons over; the agent itself lives in
-the harness (Claude Code, Claude Cowork, your custom Claude Agent SDK
-script). This is what `core/` being pure earns you.
+The library never calls an LLM. It is the deterministic layer an agent
+reasons over; the planning happens in the agent's harness.

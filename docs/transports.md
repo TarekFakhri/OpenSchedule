@@ -1,155 +1,97 @@
 # Transports
 
-Three ways to call OpenSchedule. They share the same `core/` and the
-same wire shapes (pydantic v2 JSON), so a fixture you write for one
-works in all three.
+MCP, REST, CLI, and the Python library all call the same `core/` and
+share the same pydantic JSON shapes, so a payload written for one works
+in the others. Every primitive in [`primitives.md`](primitives.md) is
+exposed under the same name.
 
-## MCP (the primary transport)
+## MCP
 
-Add the server to Claude Code:
-
-```bash
-claude mcp add openschedule -- uvx openschedule-mcp
-```
-
-Or, from a checkout:
+### Local agents over stdio
 
 ```bash
-claude mcp add openschedule -- uv run python -m openschedule.mcp
+claude mcp add openschedule -- \
+    uvx --from "openschedule[mcp] @ git+https://github.com/TarekFakhri/OpenSchedule" openschedule-mcp
 ```
 
-For Claude Cowork (or another MCP-aware agent), use whatever the host's
-"add MCP server" command is — the executable to point at is
-`uvx openschedule-mcp` once published, or
-`uv run python -m openschedule.mcp` from source.
+From a checkout, point any MCP host at `uv run openschedule-mcp`.
 
-### Over HTTP
+### Remote agents over HTTP
 
-Remote agents such as [Poke](https://poke.com) connect by URL. Serve
-stateless streamable HTTP at `/mcp`:
+Agents such as [Poke](https://poke.com) connect by URL. The server
+speaks stateless streamable HTTP at `/mcp`:
 
 ```bash
-uv run openschedule-mcp --transport http          # 127.0.0.1:8000
+uv run openschedule-mcp --transport http    # 127.0.0.1:8000
 ```
 
-Expose it to Poke without hosting anything:
+To reach it from Poke without hosting anything:
 
 ```bash
 npx poke@latest tunnel http://localhost:8000/mcp -n OpenSchedule
 ```
 
-Set `OPENSCHEDULE_API_KEY` to require `Authorization: Bearer <key>`;
-binding beyond loopback without one is refused. `/healthz` is always
+Set `OPENSCHEDULE_API_KEY` to require `Authorization: Bearer <key>`.
+Binding beyond loopback without a key is refused. `/healthz` is always
 public.
 
 ### Hosting on Vercel
 
-The repo deploys to Vercel's free Hobby plan as-is; `pyproject.toml`
-points Vercel at `openschedule.mcp.hosted:app`, which refuses to start
-without a key.
+`pyproject.toml` points Vercel at `openschedule.mcp.hosted:app`, which
+refuses to start without a key.
 
 1. Import the repository at <https://vercel.com/new>.
-2. Add the environment variable `OPENSCHEDULE_API_KEY`, e.g. from
-   `openssl rand -hex 32`, and deploy.
+2. Set `OPENSCHEDULE_API_KEY` (for example, `openssl rand -hex 32`) and
+   deploy.
 3. Connect Poke:
 
    ```bash
    npx poke@latest mcp add https://<project>.vercel.app/mcp -n OpenSchedule -k <key>
    ```
 
-Inside an agent loop, every primitive appears as an MCP tool named
-exactly like the Python functions:
+### Typical agent flow
 
-```
-openschedule.list_doctrines
-openschedule.describe_doctrine
-openschedule.derive_weekly_targets
-openschedule.derive_policy
-openschedule.apply_session_hints
-openschedule.compute_availability_windows
-openschedule.feasibility_report
-openschedule.prepare_schedule
-openschedule.suggest_placements
-openschedule.check_block
-openschedule.validate_plan
-openschedule.describe_policy
-```
+1. Read tasks from the user and busy windows from their calendar MCP.
+2. `prepare_schedule` returns the policy, hinted tasks, availability,
+   and a feasibility report. Resolve any infeasibility with the user.
+3. `suggest_placements` per task, then `check_block` before committing.
+4. `validate_plan` on the full draft.
+5. Write events through the calendar MCP.
 
-The agent typically pairs OpenSchedule with a calendar MCP and a notes
-MCP — bring your own. A sample conversation flow:
+OpenSchedule never touches the calendar itself.
 
-1. Agent calls `notion.query_database` → list of tasks (your data, your
-   schema).
-2. Agent calls `google_calendar.list_events` → busy windows.
-3. Agent calls `openschedule.derive_policy` (and optionally
-   `derive_weekly_targets`, `apply_session_hints`).
-4. Agent calls `openschedule.compute_availability_windows`,
-   `openschedule.feasibility_report`.
-5. For each task, `openschedule.suggest_placements`; agent picks one and
-   calls `openschedule.check_block` before committing.
-6. Final pass: `openschedule.validate_plan` on the assembled plan.
-7. Agent calls `google_calendar.create_event` per block, and writes a
-   summary back via `notion.create_page`.
-
-OpenSchedule never touches your calendar or notes. Bring your own MCP.
-
-## REST API
+## REST
 
 ```bash
-uv run python -m openschedule.api    # binds 127.0.0.1:8000 by default
-```
-
-Then:
-
-```bash
+uv run openschedule-api    # 127.0.0.1:8000
 curl -s http://127.0.0.1:8000/v1/list_doctrines | jq
-curl -s -X POST http://127.0.0.1:8000/v1/derive_policy \
-    -H 'Content-Type: application/json' \
-    -d '{"timezone": "America/New_York", "doctrine": "deep_work"}' \
-    | jq
 ```
 
-Routes: `GET /v1/list_doctrines`, `POST /v1/<every_other_primitive>`,
-plus `GET /healthz`. Every response carries an `x-request-id` header.
-
-Set `OPENSCHEDULE_API_KEY` to require `Authorization: Bearer <key>` on
-every route except `/healthz`. Binding anything other than loopback
-without a key is refused:
+`GET /v1/list_doctrines`, `POST /v1/<primitive>` for the rest, and
+`GET /healthz`. Responses carry an `x-request-id` header. The same
+`OPENSCHEDULE_API_KEY` rules apply:
 
 ```bash
-OPENSCHEDULE_API_KEY=... uv run python -m openschedule.api --host 0.0.0.0
+OPENSCHEDULE_API_KEY=... uv run openschedule-api --host 0.0.0.0
 ```
 
 ## CLI
 
+Each subcommand reads JSON from `--input` or stdin and writes JSON to
+stdout. `--rich` renders `describe-doctrine` and `describe-policy` for
+humans.
+
 ```bash
-uv run openschedule --help
 uv run openschedule list-doctrines
 uv run openschedule describe-doctrine pomodoro --rich
+uv run openschedule derive-weekly-targets < examples/tasks.json
 ```
 
-Pipe JSON in, get JSON out:
+## Python
 
 ```bash
-cat examples/tasks.json \
-    | uv run openschedule derive-weekly-targets \
-    | jq
+uv add "openschedule @ git+https://github.com/TarekFakhri/OpenSchedule"
 ```
 
-Each subcommand accepts either `--input file.json` or stdin. The
-`--rich` flag renders a human-readable view for `describe-doctrine` and
-`describe-policy`.
-
-## Python library
-
-```python
-from openschedule import core
-
-policy = core.derive_policy(timezone="America/New_York", doctrine="default")
-windows = core.compute_availability_windows(busy=(), range=my_range, policy=policy)
-report = core.feasibility_report(my_tasks, windows, policy)
-```
-
-`pip install openschedule` pulls only `pydantic`. Add the MCP, REST, or
-CLI extras with `pip install 'openschedule[mcp]'`,
-`pip install 'openschedule[api]'`, etc.
+The base package depends only on pydantic. The `mcp`, `api`, and `cli`
+extras add each transport; `all` adds all three.

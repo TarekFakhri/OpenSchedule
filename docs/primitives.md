@@ -28,7 +28,7 @@ for summary in core.list_doctrines():
 Return the full Doctrine record for a name.
 
 **Inputs:**
-- `name: DoctrineName` — one of `default`, `pomodoro`, `ultradian`,
+- `name: DoctrineName`: one of `default`, `pomodoro`, `ultradian`,
   `deep_work`, `buffered`.
 
 **Raises:** `UnknownDoctrineError` if the name is unknown.
@@ -41,7 +41,7 @@ Aggregate per-task minute requests into per-category weekly targets. A
 task contributes when it has either `desired_total_minutes` or both
 `desired_occurrences` and `estimated_minutes`. Tasks without a
 `category` produce no target. **Use this only when you want the agent
-to commit to category-level minute targets** — see `derive_policy`.
+to commit to category-level minute targets**; see `derive_policy`.
 
 ---
 
@@ -50,8 +50,8 @@ to commit to category-level minute targets** — see `derive_policy`.
 Project a doctrine plus optional sparse overrides into a Policy.
 
 - Scalars on `overrides` replace the doctrine value.
-- `session_hints` and `weekly_targets` replace wholesale (no element-level
-  deep merge — that's always wrong).
+- `session_hints` and `weekly_targets` replace wholesale with no element-level
+  deep merge.
 - `weekly_targets` are NOT auto-derived. Pass them in via `overrides` if
   you've called `derive_weekly_targets` separately.
 
@@ -61,7 +61,7 @@ Project a doctrine plus optional sparse overrides into a Policy.
 
 Fill in `min_block_minutes`, `max_block_minutes`, `splittable`,
 `desired_occurrences`, `estimated_minutes`, and `preference` from the
-doctrine when the task didn't set them. Idempotent — calling twice with
+doctrine when the task didn't set them. Idempotent: calling twice with
 the same doctrine returns the same tasks.
 
 ---
@@ -134,7 +134,7 @@ so the agent can explain or override the ranking with confidence.
 If `task.depends_on` is set and `current_plan` already contains blocks for
 those prereqs, suggest_placements filters out slots that would start
 before the latest prereq block ends. If a prereq has no block in the
-current plan, suggest_placements doesn't filter on it — `validate_plan`
+current plan, suggest_placements doesn't filter on it; `validate_plan`
 will catch the missing prereq later.
 
 ---
@@ -150,7 +150,7 @@ Pre-flight check for a single candidate. Runs the same validators as
 
 ## `validate_plan(plan, busy, policy, tasks) -> ValidationResult`
 
-Full-plan validation. **Never raises** — every constraint surfaces as a
+Full-plan validation. **Never raises**; every constraint surfaces as a
 structured `ValidationIssue`.
 
 `ValidationIssue` codes (discriminated on `code`):
