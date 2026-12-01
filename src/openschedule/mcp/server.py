@@ -49,13 +49,20 @@ Typical flow:
 """
 
 
-def build_server() -> FastMCP[None]:
+def build_server(*, host: str = "127.0.0.1", stateless: bool = False) -> FastMCP[None]:
     """Construct the FastMCP app with every primitive registered.
 
-    Kept as a factory so tests can build their own instances without
-    starting a transport.
+    ``host`` is the HTTP bind; loopback enables DNS-rebinding protection.
+    ``stateless`` serves each HTTP request independently with a JSON body,
+    which suits serverless hosts.
     """
-    app: FastMCP[None] = FastMCP(name="openschedule", instructions=INSTRUCTIONS)
+    app: FastMCP[None] = FastMCP(
+        name="openschedule",
+        instructions=INSTRUCTIONS,
+        host=host,
+        stateless_http=stateless,
+        json_response=stateless,
+    )
 
     @app.tool()
     def list_doctrines() -> tuple[DoctrineSummary, ...]:

@@ -23,7 +23,24 @@ For Claude Cowork (or another MCP-aware agent), use whatever the host's
 `uvx openschedule-mcp` once published, or
 `uv run python -m openschedule.mcp` from source.
 
-The server speaks **stdio**. HTTP transport is a v0.2 concern.
+### Over HTTP
+
+Remote agents such as [Poke](https://poke.com) connect by URL. Serve
+stateless streamable HTTP at `/mcp`:
+
+```bash
+uv run openschedule-mcp --transport http          # 127.0.0.1:8000
+```
+
+Expose it to Poke without hosting anything:
+
+```bash
+npx poke@latest tunnel http://localhost:8000/mcp -n OpenSchedule
+```
+
+Set `OPENSCHEDULE_API_KEY` to require `Authorization: Bearer <key>`;
+binding beyond loopback without one is refused. `/healthz` is always
+public.
 
 Inside an agent loop, the eleven primitives appear as MCP tools named
 exactly like the Python functions:
