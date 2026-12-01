@@ -1,7 +1,5 @@
-"""OpenSchedule: model-free scheduling primitives.
+"""Model-free scheduling primitives for agentic schedulers."""
 
-Public API is re-exported from :mod:`openschedule.core` once that package
-is implemented in Stage 1 of the migration.
-"""
+from importlib.metadata import version
 
-__version__ = "0.1.0"
+__version__ = version("openschedule")

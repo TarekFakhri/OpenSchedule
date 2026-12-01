@@ -54,7 +54,7 @@ Determinism invariants (don't break these):
 1. Add the input/output pydantic models to `core/types.py` (frozen, `extra="forbid"`).
 2. Add error variants (if any) to `core/errors.py` with a unique `code` Literal.
 3. Implement the function in a new file under `core/` (one primitive per file unless trivially related).
-4. Add unit tests under `tests/core/`. Use JSON fixtures from `tests/fixtures/` for non-trivial inputs.
+4. Add unit tests under `tests/core/` and a contract test per transport under `tests/{mcp,api,cli}/`.
 5. Register the primitive in `src/openschedule/mcp/server.py`, `src/openschedule/api/app.py`, and `src/openschedule/cli/main.py`. The transport additions are 5–10 lines each.
 6. Add a section to `docs/primitives.md`.
 
@@ -64,7 +64,7 @@ Determinism invariants (don't break these):
 - Tuples for outputs, `Sequence` for inputs.
 - Discriminated unions for error/issue families. Never return string error codes that callers parse.
 - One primitive per file in `core/`. Helpers shared across primitives go in `core/time.py` or a new shared module.
-- Tests as JSON fixtures in `tests/fixtures/` so they double as documentation examples.
+- Realistic JSON inputs live in `examples/` and double as documentation.
 - `mypy --strict` must pass on `src/` and `tests/`.
 - Branches commit in green states only — every commit must pass `pytest`, `ruff check`, `ruff format --check`, `mypy`.
 

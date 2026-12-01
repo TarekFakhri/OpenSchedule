@@ -1,9 +1,4 @@
-"""Request envelopes for the REST API.
-
-These are pydantic models that wrap the core types so we can version the
-wire format independently of the core data shapes if we ever need to.
-For v1 they are pass-throughs.
-"""
+"""Request envelopes for primitives that take more than one argument."""
 
 from __future__ import annotations
 

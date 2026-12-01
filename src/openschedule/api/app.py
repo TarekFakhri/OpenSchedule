@@ -17,7 +17,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from openschedule import core
+from openschedule import __version__, core
 from openschedule.api.schemas import (
     ApplySessionHintsRequest,
     CheckBlockRequest,
@@ -55,7 +55,7 @@ def create_app(api_key: str | None = None) -> FastAPI:
     """Construct the FastAPI app with every primitive registered."""
     app = FastAPI(
         title="OpenSchedule",
-        version="0.1.0",
+        version=__version__,
         description=(
             "Pure scheduling primitives. No LLM calls; the agent in your harness does the planning."
         ),
