@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from openschedule import core
 from openschedule.core.types import BusyWindow, ScheduleBlock, ScheduleResult, Task, TimeRange
 
@@ -118,3 +120,80 @@ def test_reports_dependency_cycles() -> None:
     )
     result = core.plan_schedule(tasks, (), WEEK, TZ)
     assert {u.reason for u in result.unplaced} == {"dependency_cycle"}
+
+
+# ---------------------------------------------------------------------------
+# Re-planning from the calendar as it is
+# ---------------------------------------------------------------------------
+
+WED_NOON = _at(9, 12)
+
+
+def _replan(
+    tasks: tuple[Task, ...] = TASKS,
+    busy: tuple[BusyWindow, ...] = BUSY,
+    movable: tuple[ScheduleBlock, ...] = (),
+) -> ScheduleResult:
+    return core.plan_schedule(
+        tasks, busy, WEEK, TZ, doctrine="buffered", movable_blocks=movable, now=WED_NOON
+    )
+
+
+def _earlier_plan() -> tuple[ScheduleBlock, ...]:
+    return _plan().plan.blocks
+
+
+def test_nothing_new_starts_before_now() -> None:
+    result = _replan(movable=_earlier_plan())
+    assert all(b.start >= WED_NOON for b in result.changes.added)
+
+
+def test_unchanged_calendar_keeps_every_future_block() -> None:
+    earlier = _earlier_plan()
+    result = _replan(movable=earlier)
+    assert result.changes.removed == ()
+    assert result.changes.added == ()
+    assert set(result.changes.kept) == {b.id for b in earlier}
+
+
+def test_new_meeting_moves_only_the_block_it_hits() -> None:
+    earlier = _earlier_plan()
+    target = next(b for b in earlier if b.start > WED_NOON)
+    meeting = BusyWindow(start=target.start, end=target.end, title="Escalation")
+    result = _replan(busy=(*BUSY, meeting), movable=earlier)
+    assert result.changes.removed == (target.id,)
+    [replacement] = result.changes.added
+    assert replacement.task_id == target.task_id
+    assert replacement.duration_minutes == target.duration_minutes
+    assert result.validation.valid
+
+
+def test_more_time_adds_blocks_on_top_of_the_kept_ones() -> None:
+    earlier = _earlier_plan()
+    longer = tuple(
+        t.model_copy(update={"estimated_minutes": 300}) if t.id == "slides" else t for t in TASKS
+    )
+    result = _replan(tasks=longer, movable=earlier)
+    assert result.changes.removed == ()
+    assert sum(b.duration_minutes for b in result.changes.added if b.task_id == "slides") == 60
+
+
+def test_dropped_task_loses_its_future_blocks() -> None:
+    earlier = _earlier_plan()
+    result = _replan(tasks=tuple(t for t in TASKS if t.id != "mom"), movable=earlier)
+    mom = {b.id for b in earlier if b.task_id == "mom" and b.start >= WED_NOON}
+    assert mom
+    assert set(result.changes.removed) == mom
+
+
+def test_new_block_ids_never_reuse_earlier_ones() -> None:
+    earlier = _earlier_plan()
+    target = next(b for b in earlier if b.start > WED_NOON)
+    meeting = BusyWindow(start=target.start, end=target.end, title="Escalation")
+    result = _replan(busy=(*BUSY, meeting), movable=earlier)
+    assert not {b.id for b in result.changes.added} & {b.id for b in earlier}
+
+
+def test_now_must_fall_inside_the_range() -> None:
+    with pytest.raises(ValueError, match="now"):
+        core.plan_schedule(TASKS, BUSY, WEEK, TZ, now=WEEK.end)

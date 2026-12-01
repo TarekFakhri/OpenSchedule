@@ -666,11 +666,20 @@ class UnplacedTask(_Frozen):
     suggested_fix: str
 
 
+class ScheduleChanges(_Frozen):
+    """What to do to the calendar: delete ``removed``, create ``added``."""
+
+    kept: tuple[str, ...] = ()
+    removed: tuple[str, ...] = ()
+    added: tuple[ScheduleBlock, ...] = ()
+
+
 class ScheduleResult(_Frozen):
     """A complete plan from ``plan_schedule``, with what didn't fit."""
 
     policy: Policy
     plan: Plan
+    changes: ScheduleChanges
     unplaced: tuple[UnplacedTask, ...] = ()
     feasibility: FeasibilityReport
     validation: ValidationResult

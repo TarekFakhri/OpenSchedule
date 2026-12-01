@@ -3,13 +3,22 @@
 from __future__ import annotations
 
 from collections import Counter
+from itertools import repeat
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
+from openschedule.core.check import check_block
 from openschedule.core.placement import suggest_placements
 from openschedule.core.prepare import prepare_schedule
 from openschedule.core.tasks import next_block_minutes, requested_minutes, scheduled_minutes
-from openschedule.core.types import Plan, ScheduleBlock, ScheduleResult, UnplacedTask
+from openschedule.core.types import (
+    Plan,
+    ScheduleBlock,
+    ScheduleChanges,
+    ScheduleResult,
+    TimeRange,
+    UnplacedTask,
+)
 from openschedule.core.validate import validate_plan
 
 if TYPE_CHECKING:
@@ -21,15 +30,18 @@ if TYPE_CHECKING:
         DoctrineName,
         PolicyOverrides,
         RankedSlot,
+        ScheduleContext,
         Task,
-        TimeRange,
         UnplacedReason,
+        ValidationResult,
     )
 
 _PRIORITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 # Candidates scanned per block, so repeated tasks can find a fresh day.
 _CANDIDATES_PER_BLOCK = 50
+# Kept blocks can break ordering once their prereqs move; each pass releases those.
+_KEEP_PASSES = 3
 
 
 def plan_schedule(
@@ -40,40 +52,107 @@ def plan_schedule(
     doctrine: DoctrineName = "default",
     overrides: PolicyOverrides | None = None,
     fixed_blocks: Sequence[ScheduleBlock] = (),
+    movable_blocks: Sequence[ScheduleBlock] = (),
+    now: datetime | None = None,
 ) -> ScheduleResult:
-    """Place every task and return the plan, what didn't fit, and its validation.
+    """Place every task and return the plan, the calendar changes, and what didn't fit.
+
+    Describe the calendar as it is: ``busy`` for other commitments,
+    ``fixed_blocks`` for task blocks that must stay, and ``movable_blocks``
+    for an earlier plan's blocks. A movable block stays put while it still
+    fits and is still needed; otherwise it is removed and its time placed
+    again. Nothing new starts before ``now``, and blocks already under way
+    are kept.
 
     Tasks go in dependency order, earliest deadline first, then by priority.
-    Each block takes the best slot ``suggest_placements`` offers, breaking
-    ties toward the lightest day; repeated tasks prefer days they don't
-    occupy yet. ``fixed_blocks``, such as
-    blocks already done or pinned by the user, are kept as-is and count
-    toward their tasks.
+    Each block takes the best ``suggest_placements`` slot, breaking ties
+    toward the lightest day; repeated tasks prefer days they don't occupy.
     """
-    context = prepare_schedule(tasks, busy, range, timezone, doctrine=doctrine, overrides=overrides)
-    tz = ZoneInfo(context.policy.timezone)
-    blocks = list(fixed_blocks)
-    unplaced: list[UnplacedTask] = []
-    ordered, cyclic = _placement_order(context.tasks)
+    if now is not None and now >= range.end:
+        raise ValueError("now must be before the end of range")
+    window = range if now is None or now <= range.start else TimeRange(start=now, end=range.end)
+    context = prepare_schedule(
+        tasks, busy, window, timezone, doctrine=doctrine, overrides=overrides
+    )
+    started = [b for b in movable_blocks if now is not None and b.start < now]
+    upcoming = [b for b in movable_blocks if b not in started]
+    rejected: set[str] = set()
+    for _ in repeat(None, _KEEP_PASSES):
+        placed = _Placement(context, busy, window, [*fixed_blocks, *started], upcoming, rejected)
+        plan = Plan(range=range, blocks=tuple(sorted(placed.blocks, key=lambda b: (b.start, b.id))))
+        validation = validate_plan(plan, busy, context.policy, context.tasks)
+        broken = _blocks_with_errors(validation, placed.kept)
+        if not broken:
+            break
+        rejected |= broken
 
-    for task in ordered:
-        missing = [p for p in task.depends_on if p in {u.task_id for u in unplaced}]
+    previous = {b.id for b in movable_blocks}
+    kept = {b.id for b in plan.blocks} & previous
+    return ScheduleResult(
+        policy=context.policy,
+        plan=plan,
+        changes=ScheduleChanges(
+            kept=tuple(sorted(kept)),
+            removed=tuple(sorted(previous - kept)),
+            added=tuple(b for b in plan.blocks if b.id not in previous and b not in fixed_blocks),
+        ),
+        unplaced=tuple(placed.unplaced),
+        feasibility=context.feasibility,
+        validation=validation,
+    )
+
+
+class _Placement:
+    """One pass: keep what still fits, then place what remains."""
+
+    def __init__(
+        self,
+        context: ScheduleContext,
+        busy: Sequence[BusyWindow],
+        window: TimeRange,
+        blocks: Sequence[ScheduleBlock],
+        movable: Sequence[ScheduleBlock],
+        rejected: set[str],
+    ) -> None:
+        self.context = context
+        self.busy = busy
+        self.window = window
+        self.tz = ZoneInfo(context.policy.timezone)
+        self.blocks = list(blocks)
+        self.kept: set[str] = set()
+        self.unplaced: list[UnplacedTask] = []
+        self.reserved = {b.id for b in movable}
+        ordered, cyclic = _placement_order(context.tasks)
+        for task in ordered:
+            candidates = [b for b in movable if b.task_id == task.id and b.id not in rejected]
+            self._place(task, sorted(candidates, key=lambda b: b.start))
+        self.unplaced += [
+            _unplaced(t, self.blocks, "dependency_cycle", "Remove the circular depends_on.")
+            for t in cyclic
+        ]
+
+    def _place(self, task: Task, movable: Sequence[ScheduleBlock]) -> None:
+        missing = [p for p in task.depends_on if p in {u.task_id for u in self.unplaced}]
         if missing:
-            unplaced.append(
-                _unplaced(task, blocks, "prereq_unplaced", f"Place {', '.join(missing)} first.")
-            )
-            continue
-        while next_block_minutes(task, blocks) is not None:
-            plan = Plan(range=range, blocks=tuple(blocks))
+            fix = f"Place {', '.join(missing)} first."
+            self.unplaced.append(_unplaced(task, self.blocks, "prereq_unplaced", fix))
+            return
+        for block in movable:
+            if self._still_fits(task, block):
+                self.blocks.append(block)
+                self.kept.add(block.id)
+        while next_block_minutes(task, self.blocks) is not None:
+            plan = Plan(range=self.window, blocks=tuple(self.blocks))
+            policy = self.context.policy
             slots = suggest_placements(
-                task, context.availability, context.policy, plan, limit=_CANDIDATES_PER_BLOCK
+                task, self.context.availability, policy, plan, limit=_CANDIDATES_PER_BLOCK
             )
             if not slots:
                 break
-            slot = _pick(task, slots, blocks, tz)
-            blocks.append(
+            slot = _pick(task, slots, self.blocks, self.tz)
+            self.blocks.append(
                 ScheduleBlock(
-                    id=_next_id(task.id, blocks),
+                    id=_next_id(task.id, [*self.blocks], self.reserved),
                     title=task.title,
                     category=task.category,
                     task_id=task.id,
@@ -81,21 +160,29 @@ def plan_schedule(
                     end=slot.end,
                 )
             )
-        if next_block_minutes(task, blocks) is not None:
-            unplaced.append(_unplaced(task, blocks, "no_slot", _no_slot_fix(task, blocks)))
+        if next_block_minutes(task, self.blocks) is not None:
+            self.unplaced.append(
+                _unplaced(task, self.blocks, "no_slot", _no_slot_fix(task, self.blocks))
+            )
 
-    unplaced.extend(
-        _unplaced(task, blocks, "dependency_cycle", "Remove the circular depends_on.")
-        for task in cyclic
-    )
-    plan = Plan(range=range, blocks=tuple(sorted(blocks, key=lambda b: (b.start, b.id))))
-    return ScheduleResult(
-        policy=context.policy,
-        plan=plan,
-        unplaced=tuple(unplaced),
-        feasibility=context.feasibility,
-        validation=validate_plan(plan, busy, context.policy, context.tasks),
-    )
+    def _still_fits(self, task: Task, block: ScheduleBlock) -> bool:
+        needed = next_block_minutes(task, self.blocks)
+        if needed is None or block.duration_minutes > requested_minutes(task) - scheduled_minutes(
+            task, self.blocks
+        ):
+            return False
+        if block.start < self.window.start or block.end > self.window.end:
+            return False
+        plan = Plan(range=self.window, blocks=tuple(self.blocks))
+        return check_block(block, plan, self.busy, self.context.policy, self.context.tasks).ok
+
+
+def _blocks_with_errors(validation: ValidationResult, ids: set[str]) -> set[str]:
+    flagged: set[str] = set()
+    for issue in validation.issues:
+        if issue.severity == "error":
+            flagged |= {getattr(issue, "block_id", ""), getattr(issue, "other_block_id", "")}
+    return flagged & ids
 
 
 def _placement_order(tasks: Sequence[Task]) -> tuple[list[Task], list[Task]]:
@@ -137,8 +224,8 @@ def _pick(
     return min((s for s in slots if s.score == best), key=lambda s: (load[day(s.start)], s.start))
 
 
-def _next_id(task_id: str, blocks: Sequence[ScheduleBlock]) -> str:
-    taken = {b.id for b in blocks}
+def _next_id(task_id: str, blocks: Sequence[ScheduleBlock], reserved: set[str]) -> str:
+    taken = {b.id for b in blocks} | reserved
     n = 1
     while f"{task_id}-{n}" in taken:
         n += 1
