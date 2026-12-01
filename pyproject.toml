@@ -39,6 +39,14 @@ dev = [
     "httpx>=0.27",
     "openschedule[all]",
 ]
+hosted = ["openschedule[mcp]"]
+
+# Vercel installs with `uv sync --no-dev`; default groups carry the MCP extra.
+[tool.uv]
+default-groups = ["dev", "hosted"]
+
+[tool.vercel]
+entrypoint = "openschedule.mcp.hosted:app"
 
 [project.scripts]
 openschedule = "openschedule.cli.main:app"

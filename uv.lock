@@ -689,6 +689,9 @@ dev = [
     { name = "pytest-cov" },
     { name = "ruff" },
 ]
+hosted = [
+    { name = "openschedule", extra = ["mcp"] },
+]
 
 [package.metadata]
 requires-dist = [
@@ -713,6 +716,7 @@ dev = [
     { name = "pytest-cov", specifier = ">=5" },
     { name = "ruff", specifier = ">=0.5" },
 ]
+hosted = [{ name = "openschedule", extras = ["mcp"] }]
 
 [[package]]
 name = "packaging"

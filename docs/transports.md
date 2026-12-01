@@ -42,6 +42,21 @@ Set `OPENSCHEDULE_API_KEY` to require `Authorization: Bearer <key>`;
 binding beyond loopback without one is refused. `/healthz` is always
 public.
 
+### Hosting on Vercel
+
+The repo deploys to Vercel's free Hobby plan as-is; `pyproject.toml`
+points Vercel at `openschedule.mcp.hosted:app`, which refuses to start
+without a key.
+
+1. Import the repository at <https://vercel.com/new>.
+2. Add the environment variable `OPENSCHEDULE_API_KEY`, e.g. from
+   `openssl rand -hex 32`, and deploy.
+3. Connect Poke:
+
+   ```bash
+   npx poke@latest mcp add https://<project>.vercel.app/mcp -n OpenSchedule -k <key>
+   ```
+
 Inside an agent loop, the eleven primitives appear as MCP tools named
 exactly like the Python functions:
 
