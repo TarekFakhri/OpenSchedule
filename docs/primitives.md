@@ -9,6 +9,28 @@ Never parse strings.
 
 ---
 
+## `plan_schedule(tasks, busy, range, timezone, doctrine="default", overrides=None, fixed_blocks=()) -> ScheduleResult`
+
+Place every task and return `{policy, plan, unplaced, feasibility,
+validation}`. Tasks go in dependency order, earliest deadline first, then
+by priority; each block takes the best `suggest_placements` slot, with
+ties going to the lightest day. Repeated tasks spread across days.
+
+`fixed_blocks` are kept as-is and count toward their tasks: pass blocks
+that already happened or that the user pinned, then re-run to revise a
+plan.
+
+`UnplacedTask` carries `task_id`, `scheduled_minutes`,
+`requested_minutes`, a `suggested_fix`, and a `reason`:
+
+| reason | when |
+|---|---|
+| `no_slot` | no remaining slot satisfies the task's constraints |
+| `prereq_unplaced` | a task it depends on didn't fit |
+| `dependency_cycle` | its `depends_on` chain loops |
+
+---
+
 ## `list_doctrines() -> tuple[DoctrineSummary, ...]`
 
 Enumerate the available scheduling doctrines.

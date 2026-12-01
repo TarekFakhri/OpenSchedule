@@ -20,13 +20,12 @@ Thursday, gym twice."*
 
 ```
 calendar.list_events(...)                         busy windows
-openschedule.prepare_schedule(tasks, busy, ...)   policy, free time, feasibility
-    infeasible? ask the user what to drop or move
-openschedule.suggest_placements(task, ...)        ranked slots, per task
-openschedule.check_block(candidate, ...)          before committing each block
-openschedule.validate_plan(plan, ...)             final pass
+openschedule.plan_schedule(tasks, busy, ...)      complete plan, what didn't fit, validation
 calendar.create_event(...)                        per block
 ```
+
+Midweek changes are one more `plan_schedule` call with the updated
+calendar and tasks, passing blocks that already happened as `fixed_blocks`.
 
 The agent supplies judgment and conversation. OpenSchedule guarantees that
 rehearsal never lands before the slides, nothing overlaps a meeting, and
@@ -38,6 +37,7 @@ Issues come back as typed variants with a `code` to switch on and a
 
 | | |
 |---|---|
+| `plan_schedule` | a complete, validated plan in one call |
 | `prepare_schedule` | policy, hinted tasks, availability, and feasibility in one call |
 | `list_doctrines`, `describe_doctrine` | enumerate scheduling philosophies |
 | `derive_policy` | project a doctrine and sparse overrides into a `Policy` |
@@ -92,21 +92,21 @@ def at(day: int, hour: int = 0) -> datetime:
     return datetime(2026, 5, day, hour, tzinfo=NYC)
 
 
-context = core.prepare_schedule(
+result = core.plan_schedule(
     tasks=[
-        Task(id="slides", title="Finish review slides", estimated_minutes=180),
+        Task(id="slides", title="Review slides", estimated_minutes=180, splittable=True),
         Task(id="rehearse", title="Rehearse", estimated_minutes=60, depends_on=("slides",)),
+        Task(id="gym", title="Gym", estimated_minutes=60, desired_occurrences=2),
     ],
     busy=[BusyWindow(start=at(25, 9), end=at(25, 17), title="Work")],
     range=TimeRange(start=at(25), end=at(28)),
     timezone="America/New_York",
     doctrine="ultradian",
 )
-print("feasible:", context.feasibility.feasible)
 
-slides = context.tasks[0]
-for slot in core.suggest_placements(slides, context.availability, context.policy, limit=3):
-    print(slot.start, slot.end, round(slot.score, 2))
+for block in result.plan.blocks:
+    print(f"{block.start:%a %H:%M}-{block.end:%H:%M}  {block.title}")
+print("valid:", result.validation.valid, "unplaced:", result.unplaced)
 ```
 
 ## Design

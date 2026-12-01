@@ -133,6 +133,21 @@ def test_feasibility_report() -> None:
     assert body["feasible"] is True
 
 
+def test_plan_schedule() -> None:
+    tasks = [Task(id="t1", title="x", estimated_minutes=60)]
+    payload = {
+        "tasks": [t.model_dump(mode="json") for t in tasks],
+        "busy": [],
+        "range": WEEK.model_dump(mode="json"),
+        "timezone": "America/New_York",
+    }
+    result = runner.invoke(app, ["plan-schedule"], input=json.dumps(payload))
+    assert result.exit_code == 0
+    body = json.loads(result.stdout)
+    assert body["validation"]["valid"] is True
+    assert [b["task_id"] for b in body["plan"]["blocks"]] == ["t1"]
+
+
 def test_prepare_schedule() -> None:
     tasks = [Task(id="t1", title="x", estimated_minutes=60)]
     payload = {

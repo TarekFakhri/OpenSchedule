@@ -20,6 +20,16 @@ jq -s add examples/tasks.json examples/busy.json examples/policy_overrides.json 
     | jq .feasibility
 ```
 
+## Plan the week in one call
+
+The same payload produces a complete plan:
+
+```bash
+jq -s add examples/tasks.json examples/busy.json examples/policy_overrides.json \
+    | uv run openschedule plan-schedule \
+    | jq '{valid: .validation.valid, unplaced, blocks: [.plan.blocks[] | {title, start, end}]}'
+```
+
 ## Same request over REST
 
 ```bash

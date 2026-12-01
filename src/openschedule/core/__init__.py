@@ -15,6 +15,7 @@ from openschedule.core.errors import OpenScheduleError, UnknownDoctrineError
 from openschedule.core.feasibility import feasibility_report
 from openschedule.core.hints import apply_session_hints
 from openschedule.core.placement import suggest_placements
+from openschedule.core.planner import plan_schedule
 from openschedule.core.policy import derive_policy
 from openschedule.core.prepare import prepare_schedule
 from openschedule.core.types import (
@@ -47,6 +48,7 @@ from openschedule.core.types import (
     RankedSlot,
     ScheduleBlock,
     ScheduleContext,
+    ScheduleResult,
     SchedulingPreference,
     SessionHint,
     Severity,
@@ -60,6 +62,8 @@ from openschedule.core.types import (
     TimeOfDay,
     TimeRange,
     UnknownCategoryIssue,
+    UnplacedReason,
+    UnplacedTask,
     ValidationIssue,
     ValidationResult,
     Weekday,
@@ -102,6 +106,7 @@ __all__ = [
     "RankedSlot",
     "ScheduleBlock",
     "ScheduleContext",
+    "ScheduleResult",
     "SchedulingPreference",
     "SessionHint",
     "Severity",
@@ -116,6 +121,8 @@ __all__ = [
     "TimeRange",
     "UnknownCategoryIssue",
     "UnknownDoctrineError",
+    "UnplacedReason",
+    "UnplacedTask",
     "ValidationIssue",
     "ValidationResult",
     "Weekday",
@@ -132,6 +139,7 @@ __all__ = [
     "feasibility_report",
     "get_doctrine",
     "list_doctrines",
+    "plan_schedule",
     "prepare_schedule",
     "suggest_placements",
     "time",

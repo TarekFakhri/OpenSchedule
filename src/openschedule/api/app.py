@@ -27,6 +27,7 @@ from openschedule.api.schemas import (
     DescribeDoctrineRequest,
     DescribePolicyRequest,
     FeasibilityReportRequest,
+    PlanScheduleRequest,
     PrepareScheduleRequest,
     SuggestPlacementsRequest,
     ValidatePlanRequest,
@@ -43,6 +44,7 @@ from openschedule.core.types import (
     PolicySummary,
     RankedSlot,
     ScheduleContext,
+    ScheduleResult,
     Task,
     ValidationResult,
     WeeklyTarget,
@@ -131,6 +133,18 @@ def create_app(api_key: str | None = None) -> FastAPI:
             req.timezone,
             doctrine=req.doctrine,
             overrides=req.overrides,
+        )
+
+    @app.post("/v1/plan_schedule")
+    def plan_schedule(req: PlanScheduleRequest) -> ScheduleResult:
+        return core.plan_schedule(
+            req.tasks,
+            req.busy,
+            req.range,
+            req.timezone,
+            doctrine=req.doctrine,
+            overrides=req.overrides,
+            fixed_blocks=req.fixed_blocks,
         )
 
     @app.post("/v1/suggest_placements")

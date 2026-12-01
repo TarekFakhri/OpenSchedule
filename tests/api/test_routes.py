@@ -152,6 +152,20 @@ def test_feasibility_report(client: TestClient) -> None:
     assert resp.json()["feasible"] is True
 
 
+def test_plan_schedule(client: TestClient) -> None:
+    tasks = [Task(id="t1", title="x", estimated_minutes=60)]
+    payload = {
+        "tasks": [t.model_dump(mode="json") for t in tasks],
+        "busy": [],
+        "range": WEEK.model_dump(mode="json"),
+        "timezone": "America/New_York",
+    }
+    resp = client.post("/v1/plan_schedule", json=payload)
+    assert resp.status_code == 200
+    expected = core.plan_schedule(tasks, [], WEEK, "America/New_York")
+    assert resp.json() == expected.model_dump(mode="json")
+
+
 def test_prepare_schedule(client: TestClient) -> None:
     tasks = [Task(id="t1", title="x", estimated_minutes=60)]
     payload = {

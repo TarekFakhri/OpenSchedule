@@ -52,11 +52,11 @@ refuses to start without a key.
 ### Typical agent flow
 
 1. Read tasks from the user and busy windows from their calendar MCP.
-2. `prepare_schedule` returns the policy, hinted tasks, availability,
-   and a feasibility report. Resolve any infeasibility with the user.
-3. `suggest_placements` per task, then `check_block` before committing.
-4. `validate_plan` on the full draft.
-5. Write events through the calendar MCP.
+2. `plan_schedule` returns a complete plan plus any tasks that didn't
+   fit, each with a reason and suggested fix to raise with the user.
+3. Write events through the calendar MCP.
+4. To revise, call `plan_schedule` again with the updated inputs,
+   passing blocks that already happened as `fixed_blocks`.
 
 OpenSchedule never touches the calendar itself.
 

@@ -26,6 +26,7 @@ from openschedule.api.schemas import (
     DescribeDoctrineRequest,
     DescribePolicyRequest,
     FeasibilityReportRequest,
+    PlanScheduleRequest,
     PrepareScheduleRequest,
     SuggestPlacementsRequest,
     ValidatePlanRequest,
@@ -179,6 +180,24 @@ def prepare_schedule_cmd(input: InputOption = None, pretty: PrettyOption = True)
             req.timezone,
             doctrine=req.doctrine,
             overrides=req.overrides,
+        ),
+        pretty,
+    )
+
+
+@app.command("plan-schedule")
+def plan_schedule_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
+    """Place every task into a complete, validated plan."""
+    req = _read_input(PlanScheduleRequest, input)
+    _emit(
+        core.plan_schedule(
+            req.tasks,
+            req.busy,
+            req.range,
+            req.timezone,
+            doctrine=req.doctrine,
+            overrides=req.overrides,
+            fixed_blocks=req.fixed_blocks,
         ),
         pretty,
     )

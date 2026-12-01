@@ -38,6 +38,7 @@ Priority = Literal["low", "medium", "high", "critical"]
 SchedulingPreference = Literal["deep", "shallow", "flexible", "morning", "evening"]
 TargetPriority = Literal["must", "should", "nice"]
 BlockSource = Literal["planned", "fixed", "manual"]
+UnplacedReason = Literal["no_slot", "prereq_unplaced", "dependency_cycle"]
 
 
 # ---------------------------------------------------------------------------
@@ -648,3 +649,28 @@ class ValidationResult(_Frozen):
     valid: bool
     issues: tuple[ValidationIssue, ...] = ()
     coverage: tuple[TaskCoverage, ...] = ()
+
+
+# ---------------------------------------------------------------------------
+# Planning results
+# ---------------------------------------------------------------------------
+
+
+class UnplacedTask(_Frozen):
+    """A task the planner could not fully place, and why."""
+
+    task_id: str
+    reason: UnplacedReason
+    scheduled_minutes: int = Field(ge=0)
+    requested_minutes: int = Field(ge=0)
+    suggested_fix: str
+
+
+class ScheduleResult(_Frozen):
+    """A complete plan from ``plan_schedule``, with what didn't fit."""
+
+    policy: Policy
+    plan: Plan
+    unplaced: tuple[UnplacedTask, ...] = ()
+    feasibility: FeasibilityReport
+    validation: ValidationResult

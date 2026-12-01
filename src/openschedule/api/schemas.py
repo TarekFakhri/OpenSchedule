@@ -64,6 +64,10 @@ class PrepareScheduleRequest(_Strict):
     overrides: PolicyOverrides | None = None
 
 
+class PlanScheduleRequest(PrepareScheduleRequest):
+    fixed_blocks: Sequence[ScheduleBlock] = ()
+
+
 class SuggestPlacementsRequest(_Strict):
     task: Task
     availability: Sequence[AvailabilityWindow]

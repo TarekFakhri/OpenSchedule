@@ -61,6 +61,7 @@ async def test_lists_all_primitive_tools(server: FastMCP[None]) -> None:
         "apply_session_hints",
         "compute_availability_windows",
         "feasibility_report",
+        "plan_schedule",
         "prepare_schedule",
         "suggest_placements",
         "check_block",
@@ -90,6 +91,19 @@ async def test_list_doctrines_matches_core(server: FastMCP[None]) -> None:
     via_mcp = await _call(server, "list_doctrines", {})
     via_core = json.loads(json.dumps([d.model_dump() for d in core.list_doctrines()]))
     assert via_mcp["result"] == via_core
+
+
+async def test_plan_schedule_matches_core(server: FastMCP[None]) -> None:
+    tasks = [Task(id="t1", title="x", estimated_minutes=60)]
+    args = {
+        "tasks": [t.model_dump(mode="json") for t in tasks],
+        "busy": [],
+        "range": WEEK.model_dump(mode="json"),
+        "timezone": "America/New_York",
+    }
+    via_mcp = await _call(server, "plan_schedule", args)
+    via_core = core.plan_schedule(tasks, [], WEEK, "America/New_York")
+    assert via_mcp == via_core.model_dump(mode="json")
 
 
 async def test_prepare_schedule_matches_core(server: FastMCP[None]) -> None:

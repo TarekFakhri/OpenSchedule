@@ -113,6 +113,8 @@ def suggest_placements(
 
 def _effective_preferred_block(task: Task, policy: Policy) -> int:
     if task.estimated_minutes is not None:
+        if task.splittable and task.max_block_minutes is not None:
+            return min(task.estimated_minutes, task.max_block_minutes)
         return task.estimated_minutes
     hint = _hint_for(task, policy)
     if hint is not None:

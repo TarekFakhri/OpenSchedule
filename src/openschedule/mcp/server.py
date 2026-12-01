@@ -27,6 +27,7 @@ from openschedule.core.types import (
     RankedSlot,
     ScheduleBlock,
     ScheduleContext,
+    ScheduleResult,
     Task,
     TimeRange,
     ValidationResult,
@@ -34,22 +35,18 @@ from openschedule.core.types import (
 )
 
 INSTRUCTIONS = """\
-Deterministic scheduling primitives. Every tool is pure: no I/O, no clock
-reads. Switch on the `code` field of issues and reasons; never parse strings.
+Deterministic scheduling. Every tool is pure: no I/O, no clock reads. Switch
+on the `code` or `reason` field of results; never parse strings.
 
-Typical flow:
-1. prepare_schedule with the user's tasks, busy windows from their calendar,
-   the planning range, their timezone, and a doctrine (see list_doctrines).
-   If feasibility.feasible is false, resolve the reasons with the user before
-   placing anything.
-2. suggest_placements per task, passing the plan so far; check_block before
-   committing each block.
-3. validate_plan on the final draft. valid means no error-severity issues;
-   warnings still merit attention.
+1. plan_schedule with the user's tasks, busy windows from their calendar, the
+   planning range, their timezone, and a doctrine. Write plan.blocks to the
+   calendar. Relay each unplaced task's suggested_fix and let the user decide.
+2. To revise, call plan_schedule again with the updated tasks and calendar,
+   passing blocks that already happened or the user pinned as fixed_blocks.
+3. validate_plan checks a plan edited by hand.
 
-derive_policy, apply_session_hints, compute_availability_windows, and
-feasibility_report are the steps of prepare_schedule, exposed for re-running
-one step on its own.
+prepare_schedule, suggest_placements, and check_block give block-by-block
+control when a plan needs hand-tuning.
 """
 
 
@@ -120,6 +117,30 @@ def build_server(*, host: str = "127.0.0.1", stateless: bool = False) -> FastMCP
     ) -> FeasibilityReport:
         """Up-front go/no-go report on whether tasks fit in availability."""
         return core.feasibility_report(tasks, availability, policy)
+
+    @app.tool()
+    def plan_schedule(
+        tasks: Sequence[Task],
+        busy: Sequence[BusyWindow],
+        range: TimeRange,
+        timezone: str,
+        doctrine: DoctrineName = "default",
+        overrides: PolicyOverrides | None = None,
+        fixed_blocks: Sequence[ScheduleBlock] = (),
+    ) -> ScheduleResult:
+        """Place every task into a complete, validated plan. Returns the plan,
+        tasks that didn't fit with a reason and suggested fix, the
+        feasibility report, and validation. Pass blocks that already
+        happened or are pinned as fixed_blocks."""
+        return core.plan_schedule(
+            tasks,
+            busy,
+            range,
+            timezone,
+            doctrine=doctrine,
+            overrides=overrides,
+            fixed_blocks=fixed_blocks,
+        )
 
     @app.tool()
     def prepare_schedule(
