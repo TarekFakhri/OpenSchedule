@@ -197,3 +197,13 @@ def test_new_block_ids_never_reuse_earlier_ones() -> None:
 def test_now_must_fall_inside_the_range() -> None:
     with pytest.raises(ValueError, match="now"):
         core.plan_schedule(TASKS, BUSY, WEEK, TZ, now=WEEK.end)
+
+
+def test_urgent_task_flows_around_the_existing_plan() -> None:
+    earlier = _earlier_plan()
+    urgent = Task(
+        id="hotfix", title="Hotfix", estimated_minutes=45, priority="critical", deadline=_at(9, 21)
+    )
+    result = _replan(tasks=(*TASKS, urgent), movable=earlier)
+    assert result.changes.removed == ()
+    assert [b.task_id for b in result.changes.added] == ["hotfix"]

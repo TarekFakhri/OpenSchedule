@@ -123,24 +123,30 @@ class _Placement:
         self.unplaced: list[UnplacedTask] = []
         self.reserved = {b.id for b in movable}
         ordered, cyclic = _placement_order(context.tasks)
+        # Keep every earlier block that still fits before placing anything new,
+        # so new work flows around the existing plan instead of displacing it.
         for task in ordered:
-            candidates = [b for b in movable if b.task_id == task.id and b.id not in rejected]
-            self._place(task, sorted(candidates, key=lambda b: b.start))
+            for block in sorted(movable, key=lambda b: b.start):
+                if block.task_id == task.id and block.id not in rejected:
+                    self._keep(task, block)
+        for task in ordered:
+            self._place(task)
         self.unplaced += [
             _unplaced(t, self.blocks, "dependency_cycle", "Remove the circular depends_on.")
             for t in cyclic
         ]
 
-    def _place(self, task: Task, movable: Sequence[ScheduleBlock]) -> None:
+    def _keep(self, task: Task, block: ScheduleBlock) -> None:
+        if self._still_fits(task, block):
+            self.blocks.append(block)
+            self.kept.add(block.id)
+
+    def _place(self, task: Task) -> None:
         missing = [p for p in task.depends_on if p in {u.task_id for u in self.unplaced}]
         if missing:
             fix = f"Place {', '.join(missing)} first."
             self.unplaced.append(_unplaced(task, self.blocks, "prereq_unplaced", fix))
             return
-        for block in movable:
-            if self._still_fits(task, block):
-                self.blocks.append(block)
-                self.kept.add(block.id)
         while next_block_minutes(task, self.blocks) is not None:
             plan = Plan(range=self.window, blocks=tuple(self.blocks))
             policy = self.context.policy
