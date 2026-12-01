@@ -696,7 +696,7 @@ hosted = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.110" },
-    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.23" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.23,<2" },
     { name = "openschedule", extras = ["mcp", "api", "cli"], marker = "extra == 'all'" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "rich", marker = "extra == 'cli'", specifier = ">=13" },

@@ -44,3 +44,22 @@ jobs:
 
       - name: Pytest
         run: uv run pytest --cov=openschedule --cov-fail-under=90
+
+  wheel:
+    name: wheel / latest dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Build wheel
+        run: uv build --wheel
+
+      - name: Run entry points
+        run: |
+          wheel="$(ls dist/*.whl)"
+          for cmd in openschedule openschedule-api openschedule-mcp; do
+            uvx --from "openschedule[all] @ file://$PWD/$wheel" "$cmd" --help
+          done
