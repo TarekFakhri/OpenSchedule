@@ -68,3 +68,15 @@ def test_estimated_minutes_default_when_no_hints() -> None:
     [enriched] = apply_session_hints([task], doctrine="default")
     # No category → doctrine default preferred minutes (60).
     assert enriched.estimated_minutes == 60
+
+
+def test_single_block_task_keeps_its_own_size() -> None:
+    [task] = apply_session_hints([Task(id="t", title="Call", estimated_minutes=30)], "deep_work")
+    assert task.min_block_minutes == 30
+    assert task.max_block_minutes is not None
+    assert task.max_block_minutes >= 30
+
+
+def test_long_single_block_task_is_not_capped_below_its_estimate() -> None:
+    [task] = apply_session_hints([Task(id="t", title="Taxes", estimated_minutes=90)], "buffered")
+    assert task.max_block_minutes == 90

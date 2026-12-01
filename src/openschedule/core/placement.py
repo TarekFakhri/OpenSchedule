@@ -1,16 +1,27 @@
-"""Rank candidate placements for a single task.
+"""Rank candidate placements for the next block of a single task.
 
-The agent calls this when it wants help picking a slot. The ranking is
-deterministic and explicit: each ``RankedSlot`` carries the
-``PlacementReason`` codes that contributed to its score, so the agent
-can explain its choice or override the ranking with confidence.
+Slots are carved from the free space each availability window leaves
+after the plan's existing blocks, padded by the policy's break and
+transition buffer. Each ``RankedSlot`` carries the ``PlacementReason``
+codes behind its score, so the agent can explain or override the ranking.
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
 
+from openschedule.core.tasks import next_block_minutes, requested_minutes
+from openschedule.core.time import (
+    BAND_START_HOURS,
+    Interval,
+    classify_time_of_day,
+    duration_minutes,
+    is_weekend,
+    subtract_intervals,
+)
 from openschedule.core.types import PlacementReason, RankedSlot, SessionHint, TimeOfDay
 
 if TYPE_CHECKING:
@@ -25,8 +36,6 @@ if TYPE_CHECKING:
         Task,
     )
 
-Interval = tuple[datetime, datetime]
-
 
 # Per-reason weights. Sum of positive contributions sits in [0, 1] when
 # the ideal slot stacks every positive reason. Penalties subtract.
@@ -35,7 +44,6 @@ _WEIGHTS: dict[str, float] = {
     "matches_preferred_weekday": 0.10,
     "fits_preferred_block_size": 0.25,
     "preserves_min_break": 0.15,
-    "avoids_weekend": 0.10,
     "before_deadline": 0.10,
     "low_fragmentation": 0.10,
     "deprioritized_due_to_misfit": -0.40,
@@ -49,30 +57,50 @@ def suggest_placements(
     current_plan: Plan | None = None,
     limit: int = 10,
 ) -> tuple[RankedSlot, ...]:
-    """Return up to ``limit`` candidate slots for ``task``, best first.
+    """Return up to ``limit`` slots for the next block of ``task``, best first.
 
-    The candidates are derived from each ``AvailabilityWindow`` whose
-    duration is at least the task's effective minimum block and which
-    isn't already fully consumed by ``current_plan``.
+    Blocks of ``task`` already in ``current_plan`` count toward its request,
+    so a fully placed task gets no suggestions. Every slot keeps
+    ``min_break_minutes + transition_buffer_minutes`` from planned blocks and
+    adjacent busy windows, starts after the task's prereqs and
+    ``earliest_start``, ends by its deadline and ``latest_end``, and stays
+    within the policy's weekend allowance.
     """
-    if limit <= 0:
+    blocks = current_plan.blocks if current_plan is not None else ()
+    preferred = _effective_preferred_block(task, policy)
+    length = next_block_minutes(task, blocks) if requested_minutes(task) else preferred
+    if limit <= 0 or length is None:
         return ()
+    shortest = min(length, task.min_block_minutes or length) if task.splittable else length
 
-    blocks_in_plan = current_plan.blocks if current_plan is not None else ()
-    block_intervals: list[Interval] = [(b.start, b.end) for b in blocks_in_plan]
-    earliest_after_prereqs = _earliest_start_after_prereqs(task, blocks_in_plan)
+    gap = _minutes(policy.min_break_minutes + policy.transition_buffer_minutes)
+    occupied = [(b.start - gap, b.end + gap) for b in blocks]
+    earliest, latest = _bounds(task, blocks)
+    tz = ZoneInfo(policy.timezone)
+    weekend_left = _weekend_allowance(policy, blocks, tz)
 
     candidates: list[RankedSlot] = []
     for window in availability:
-        slot = _placement_for(
-            task,
-            window,
-            policy,
-            block_intervals,
-            earliest_after_prereqs=earliest_after_prereqs,
-        )
-        if slot is not None:
-            candidates.append(slot)
+        cap = length
+        if window.is_weekend and weekend_left is not None:
+            cap = min(length, weekend_left[window.start.astimezone(tz).date()])
+            if cap < shortest:
+                continue
+        for span in _free_spans(window, occupied, gap, earliest, latest):
+            for start in _candidate_starts(span, shortest, tz):
+                duration = min(cap, duration_minutes((start, span[1])))
+                end = start + _minutes(duration)
+                reasons = _explain(task, window, policy, start, preferred, duration)
+                candidates.append(
+                    RankedSlot(
+                        start=start,
+                        end=end,
+                        duration_minutes=duration,
+                        score=_score(reasons),
+                        reasons=reasons,
+                        window_id=window.id,
+                    )
+                )
 
     candidates.sort(key=lambda s: (-s.score, s.start))
     return tuple(candidates[:limit])
@@ -83,142 +111,97 @@ def suggest_placements(
 # ---------------------------------------------------------------------------
 
 
-def _effective_min_block(task: Task, policy: Policy) -> int:
-    if task.min_block_minutes is not None:
-        return task.min_block_minutes
-    if task.estimated_minutes is not None:
-        return task.estimated_minutes
-    return _doctrine_min(policy)
-
-
 def _effective_preferred_block(task: Task, policy: Policy) -> int:
-    # Prefer task-level signal, then session hint match, then doctrine default.
     if task.estimated_minutes is not None:
         return task.estimated_minutes
     hint = _hint_for(task, policy)
     if hint is not None:
         return hint.preferred_block_minutes
-    return _doctrine_preferred(policy)
-
-
-def _hint_for(task: Task, policy: Policy) -> SessionHint | None:
-    if task.category is None:
-        return None
-    for hint in policy.session_hints:
-        if hint.category == task.category:
-            return hint
-    return None
-
-
-def _doctrine_min(policy: Policy) -> int:
-    # The smallest hinted min block stands in for the doctrine's; without
-    # hints, fall back to a conservative default.
-    if policy.session_hints:
-        return min(h.min_block_minutes for h in policy.session_hints)
-    return 30
-
-
-def _doctrine_preferred(policy: Policy) -> int:
     if policy.session_hints:
         return policy.session_hints[0].preferred_block_minutes
     return 60
 
 
-def _placement_for(  # noqa: PLR0911 - filter chain reads better as flat returns
-    task: Task,
+def _hint_for(task: Task, policy: Policy) -> SessionHint | None:
+    if task.category is None:
+        return None
+    return next((h for h in policy.session_hints if h.category == task.category), None)
+
+
+def _bounds(task: Task, blocks: Sequence[ScheduleBlock]) -> tuple[datetime | None, datetime | None]:
+    prereq_ends = [b.end for b in blocks if b.task_id in task.depends_on]
+    starts = [t for t in (task.earliest_start, max(prereq_ends, default=None)) if t]
+    ends = [t for t in (task.deadline, task.latest_end) if t]
+    return max(starts, default=None), min(ends, default=None)
+
+
+def _weekend_allowance(
+    policy: Policy, blocks: Sequence[ScheduleBlock], tz: ZoneInfo
+) -> defaultdict[date, int] | None:
+    """Minutes still allowed on each weekend day, or ``None`` when uncapped."""
+    cap = 0 if not policy.weekend_work_allowed else policy.max_weekend_minutes_per_day
+    if cap is None:
+        return None
+    left: defaultdict[date, int] = defaultdict(lambda: cap)
+    for block in blocks:
+        local = block.start.astimezone(tz)
+        if is_weekend(local):
+            left[local.date()] -= block.duration_minutes
+    return left
+
+
+def _free_spans(
     window: AvailabilityWindow,
-    policy: Policy,
-    blocks: list[Interval],
-    earliest_after_prereqs: datetime | None = None,
-) -> RankedSlot | None:
-    min_block = _effective_min_block(task, policy)
-    preferred = _effective_preferred_block(task, policy)
-
-    if window.duration_minutes < min_block:
-        return None
-    if task.deadline is not None and window.end > task.deadline:
-        return None
-    if task.earliest_start is not None and window.end <= task.earliest_start:
-        return None
-    if task.latest_end is not None and window.start >= task.latest_end:
-        return None
-    if earliest_after_prereqs is not None and window.end <= earliest_after_prereqs:
-        return None
-    if _window_overlaps_existing_block(window, blocks):
-        return None
-
-    start = window.start
-    if earliest_after_prereqs is not None and earliest_after_prereqs > start:
-        start = earliest_after_prereqs
-    available_minutes = int((window.end - start).total_seconds() // 60)
-    if available_minutes < min_block:
-        return None
-    duration = min(available_minutes, max(preferred, min_block))
-    end = start + _minutes(duration)
-
-    reasons = _explain(task, window, policy, preferred=preferred, duration=duration)
-    score = _score(reasons)
-
-    return RankedSlot(
-        start=start,
-        end=end,
-        duration_minutes=duration,
-        score=score,
-        reasons=reasons,
-        window_id=window.id,
-    )
+    occupied: Sequence[Interval],
+    gap: timedelta,
+    earliest: datetime | None,
+    latest: datetime | None,
+) -> list[Interval]:
+    start = window.start + gap if window.preceded_by_busy else window.start
+    end = window.end - gap if window.succeeded_by_busy else window.end
+    if earliest is not None:
+        start = max(start, earliest)
+    if latest is not None:
+        end = min(end, latest)
+    if end <= start:
+        return []
+    return subtract_intervals((start, end), occupied)
 
 
-def _window_overlaps_existing_block(
-    window: AvailabilityWindow,
-    blocks: list[Interval],
-) -> bool:
-    return any(window.start < b_end and b_start < window.end for b_start, b_end in blocks)
-
-
-def _earliest_start_after_prereqs(
-    task: Task,
-    blocks_in_plan: tuple[ScheduleBlock, ...],
-) -> datetime | None:
-    """Return the earliest acceptable start time for ``task`` given that
-    every prereq's last scheduled block must end first.
-
-    Returns ``None`` if the task has no prereqs. Returns the maximum
-    block.end across all matching prereqs that *do* have a block. If a
-    prereq has no scheduled block, that's a different issue (validate_plan
-    will report ``prereq_unscheduled``); we don't filter all windows here
-    just because of it. Letting a placement happen in parallel with an
-    unscheduled prereq is at least sometimes the right move.
-    """
-    if not task.depends_on:
-        return None
-    prereqs = set(task.depends_on)
-    last_end_by_id: dict[str, datetime] = {}
-    for block in blocks_in_plan:
-        if block.task_id in prereqs:
-            prev = last_end_by_id.get(block.task_id)
-            if prev is None or block.end > prev:
-                last_end_by_id[block.task_id] = block.end
-    if not last_end_by_id:
-        return None
-    return max(last_end_by_id.values())
+def _candidate_starts(span: Interval, shortest: int, tz: ZoneInfo) -> list[datetime]:
+    """The span's start plus each time-of-day band boundary inside it, so
+    long spans still offer morning, afternoon, and evening slots."""
+    start, end = span
+    latest_start = end - _minutes(shortest)
+    if latest_start < start:
+        return []
+    starts = [start]
+    day = start.astimezone(tz).date()
+    while day <= latest_start.astimezone(tz).date():
+        for hour in BAND_START_HOURS:
+            boundary = datetime.combine(day, time(hour), tzinfo=tz)
+            if start < boundary <= latest_start:
+                starts.append(boundary)
+        day += timedelta(days=1)
+    return starts
 
 
 def _explain(
     task: Task,
     window: AvailabilityWindow,
     policy: Policy,
+    start: datetime,
     preferred: int,
     duration: int,
 ) -> tuple[PlacementReason, ...]:
     reasons: list[PlacementReason] = []
 
-    bands = (window.time_of_day, *window.crosses_time_of_day)
-    if any(_matches_preferred_time_of_day(task.preference, band) for band in bands):
+    band = classify_time_of_day(start)
+    if _matches_preferred_time_of_day(task.preference, band):
         reasons.append(
             PlacementReason(
                 code="matches_preferred_time_of_day",
-                detail=f"window covers the {task.preference} band",
+                detail=f"slot starts in the {band} band",
                 weight=_WEIGHTS["matches_preferred_time_of_day"],
             )
         )
@@ -251,28 +234,11 @@ def _explain(
             )
         )
 
-    if not window.is_weekend and not policy.weekend_work_allowed:
-        reasons.append(
-            PlacementReason(
-                code="avoids_weekend",
-                detail="window is on a weekday and the policy disallows weekend work",
-                weight=_WEIGHTS["avoids_weekend"],
-            )
-        )
-    elif window.is_weekend and not policy.weekend_work_allowed:
-        reasons.append(
-            PlacementReason(
-                code="deprioritized_due_to_misfit",
-                detail="weekend window penalized by policy",
-                weight=_WEIGHTS["deprioritized_due_to_misfit"],
-            )
-        )
-
-    if task.deadline is not None and window.end <= task.deadline:
+    if task.deadline is not None:
         reasons.append(
             PlacementReason(
                 code="before_deadline",
-                detail="window ends before the task deadline",
+                detail="slot ends before the task deadline",
                 weight=_WEIGHTS["before_deadline"],
             )
         )

@@ -31,6 +31,8 @@ _TIME_OF_DAY_BANDS: tuple[tuple[int, int, TimeOfDay], ...] = (
     (0, 5, "night"),
 )
 
+BAND_START_HOURS: tuple[int, ...] = tuple(sorted({low for low, _, _ in _TIME_OF_DAY_BANDS}))
+
 
 # ---------------------------------------------------------------------------
 # Parsing / tz coercion

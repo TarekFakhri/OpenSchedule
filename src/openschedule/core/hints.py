@@ -82,6 +82,14 @@ def _apply_one(
         elif band == "evening":
             preference = "evening"
 
+    # Doctrine sizes must not contradict the task itself: a single-block
+    # task's block is its estimate, and no block can exceed the total.
+    total = task.desired_total_minutes or estimated
+    if task.min_block_minutes is None:
+        min_block = min(min_block, estimated if not splittable else total)
+    if task.max_block_minutes is None and not splittable:
+        max_block = max(max_block, estimated)
+
     return task.model_copy(
         update={
             "min_block_minutes": min_block,

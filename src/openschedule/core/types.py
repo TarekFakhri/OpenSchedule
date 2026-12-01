@@ -381,7 +381,6 @@ class PlacementReason(_Frozen):
         "matches_preferred_weekday",
         "fits_preferred_block_size",
         "preserves_min_break",
-        "avoids_weekend",
         "before_deadline",
         "low_fragmentation",
         "deprioritized_due_to_misfit",

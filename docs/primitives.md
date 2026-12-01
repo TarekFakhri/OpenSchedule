@@ -118,14 +118,20 @@ primitive in turn. The usual first call for a remote agent.
 
 ## `suggest_placements(task, availability, policy, current_plan=None, limit=10) -> tuple[RankedSlot, ...]`
 
-Rank candidate slots for a single task, best first. Each `RankedSlot`
-carries `score` ∈ [0, 1] and the `PlacementReason` codes that contributed.
+Rank candidate slots for the next block of a task, best first. Blocks of
+the task already in `current_plan` count toward its request, so a fully
+placed task gets no slots. Slots are carved around planned blocks, keep
+`min_break_minutes + transition_buffer_minutes` from neighbors, honor the
+task's deadline, `earliest_start`, `latest_end`, prereqs, and maximum
+block size, and stay within the policy's weekend allowance. Each
+`RankedSlot` carries `score` ∈ [0, 1] and the `PlacementReason` codes that
+contributed.
 
 `PlacementReason` codes:
 
 - `matches_preferred_time_of_day`, `matches_preferred_weekday`
 - `fits_preferred_block_size`, `preserves_min_break`
-- `avoids_weekend`, `before_deadline`, `low_fragmentation`
+- `before_deadline`, `low_fragmentation`
 - `deprioritized_due_to_misfit` (negative weight)
 
 `window_id` correlates each slot back to the source `AvailabilityWindow`,

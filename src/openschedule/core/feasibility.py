@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from openschedule.core.tasks import requested_minutes
 from openschedule.core.types import (
     DeadlineUnreachable,
     FeasibilityReport,
@@ -34,7 +35,7 @@ def feasibility_report(
 ) -> FeasibilityReport:
     """Return a structured report on whether the given tasks can fit
     into the given availability under the given policy."""
-    requested_total = sum(_requested_minutes(task) for task in tasks)
+    requested_total = sum(requested_minutes(task) for task in tasks)
     available_total = sum(window.duration_minutes for window in availability)
     gap = requested_total - available_total
 
@@ -66,14 +67,6 @@ def feasibility_report(
 # ---------------------------------------------------------------------------
 
 
-def _requested_minutes(task: Task) -> int:
-    if task.desired_total_minutes is not None:
-        return task.desired_total_minutes
-    if task.desired_occurrences is not None and task.estimated_minutes is not None:
-        return task.desired_occurrences * task.estimated_minutes
-    return task.estimated_minutes or 0
-
-
 def _min_block_for(task: Task) -> int:
     if task.min_block_minutes is not None:
         return task.min_block_minutes
@@ -81,7 +74,7 @@ def _min_block_for(task: Task) -> int:
 
 
 def _assess_task(task: Task, availability: Sequence[AvailabilityWindow]) -> TaskFeasibility:
-    requested = _requested_minutes(task)
+    requested = requested_minutes(task)
     min_block = _min_block_for(task)
 
     eligible = [
@@ -181,7 +174,7 @@ def _collect_reasons(
                 continue
             category_request[task.category] = category_request.get(
                 task.category, 0
-            ) + _requested_minutes(task)
+            ) + requested_minutes(task)
         for target in policy.weekly_targets:
             requested_for_category = category_request.get(target.category, 0)
             if requested_for_category > target.target_minutes:

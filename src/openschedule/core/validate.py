@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
+from openschedule.core.tasks import requested_minutes
 from openschedule.core.time import (
     bedtime_limit_for,
     day_start_for,
@@ -362,7 +363,7 @@ def _weekly_target_exceeded_issues(
 
 
 def _coverage(blocks: Sequence[ScheduleBlock], task: Task) -> TaskCoverage:
-    requested = _requested_minutes(task)
+    requested = requested_minutes(task)
     scheduled = sum(b.duration_minutes for b in blocks if b.task_id == task.id)
     return TaskCoverage(
         task_id=task.id,
@@ -420,14 +421,6 @@ def _deadline_missed_issues(
                 )
             )
     return issues
-
-
-def _requested_minutes(task: Task) -> int:
-    if task.desired_total_minutes is not None:
-        return task.desired_total_minutes
-    if task.desired_occurrences is not None and task.estimated_minutes is not None:
-        return task.desired_occurrences * task.estimated_minutes
-    return task.estimated_minutes or 0
 
 
 def _prereq_violation_issues(
