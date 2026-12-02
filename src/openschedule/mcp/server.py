@@ -26,20 +26,22 @@ from openschedule.core.types import (
     ValidationResult,
 )
 
-INSTRUCTIONS = """\
-Deterministic scheduling: no I/O, no clock reads. Switch on the `code` or `reason` field of
-results; never parse strings.
-
-1. Call plan_schedule with the user's tasks, the busy windows on their calendar, the
-   planning range, their timezone, now, and a doctrine. Pass an earlier plan's blocks as
-   movable_blocks and blocks that must stay as fixed_blocks.
-2. To fit something new into an existing plan, call plan_schedule again with the plan as
-   movable_blocks. Blocks that still fit are kept, so only what has to move moves.
-3. Apply the result to the calendar: delete changes.removed, create changes.added.
-4. When not everything fits, lower-priority tasks are left out first. Relay each
-   unplaced task's suggested_fix and let the user decide.
-5. validate_plan checks a plan edited by hand, using the policy plan_schedule returned.
-"""
+INSTRUCTIONS = "\n".join(
+    (
+        "Deterministic scheduling: no I/O, no clock reads. Switch on the `code` or `reason` "
+        "field of results; never parse strings.",
+        "",
+        "1. Call plan_schedule with the user's tasks, the busy windows on their calendar, the "
+        "planning range, their timezone, now, and a doctrine. Pass an earlier plan's blocks as "
+        "movable_blocks and blocks that must stay as fixed_blocks.",
+        "2. To fit something new into an existing plan, call plan_schedule again with the plan "
+        "as movable_blocks. Blocks that still fit are kept, so only what has to move moves.",
+        "3. Apply the result to the calendar: delete changes.removed, create changes.added.",
+        "4. When not everything fits, lower-priority tasks are left out first. Relay each "
+        "unplaced task's suggested_fix and let the user decide.",
+        "5. validate_plan checks a plan edited by hand, using the policy plan_schedule returned.",
+    )
+)
 
 _PLAN_DESCRIPTION = (
     "Place every task and return the plan, the calendar changes, what didn't fit, and its "

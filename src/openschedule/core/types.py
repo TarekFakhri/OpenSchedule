@@ -15,7 +15,7 @@ strings.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -25,6 +25,9 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+
+if TYPE_CHECKING:
+    from pydantic.config import JsonDict
 
 # ---------------------------------------------------------------------------
 # Closed enums (Literal types). Adding a value is a deliberate API change.
@@ -46,10 +49,18 @@ UnplacedReason = Literal["no_slot", "prereq_unplaced", "dependency_cycle"]
 # ---------------------------------------------------------------------------
 
 
+def _unwrap_description(schema: JsonDict) -> None:
+    # Docstrings wrap at the code's line length; agents read them as prose.
+    description = schema.get("description")
+    if isinstance(description, str):
+        paragraphs = description.split("\n\n")
+        schema["description"] = "\n\n".join(" ".join(p.split()) for p in paragraphs)
+
+
 class _Frozen(BaseModel):
     """Frozen, strict pydantic base. All public types inherit from it."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_unwrap_description)
 
 
 def _require_tzaware(value: datetime) -> datetime:

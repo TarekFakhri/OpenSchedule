@@ -22,7 +22,7 @@ from openschedule.core.types import (
     Task,
     TimeRange,
 )
-from openschedule.mcp.server import build_server
+from openschedule.mcp.server import INSTRUCTIONS, build_server
 
 if TYPE_CHECKING:
     from mcp.server.mcpserver import MCPServer
@@ -137,3 +137,28 @@ async def test_validate_plan_round_trips_discriminated_union(server: MCPServer[N
 async def test_tool_descriptions_have_no_stray_indentation(server: MCPServer[None]) -> None:
     for tool in await server.list_tools():
         assert "\n " not in (tool.description or ""), tool.name
+
+
+def test_instructions_keep_each_item_on_one_line() -> None:
+    assert not any(line.startswith(" ") for line in INSTRUCTIONS.splitlines())
+
+
+async def test_schema_descriptions_are_unwrapped(server: MCPServer[None]) -> None:
+    descriptions: list[str] = []
+
+    def collect(node: object) -> None:
+        if isinstance(node, dict):
+            if isinstance(node.get("description"), str):
+                descriptions.append(node["description"])
+            for value in node.values():
+                collect(value)
+        elif isinstance(node, list):
+            for value in node:
+                collect(value)
+
+    for tool in await server.list_tools():
+        collect(tool.input_schema)
+        collect(tool.output_schema)
+    wrapped = [d for d in descriptions if "\n" in d.replace("\n\n", "")]
+    assert descriptions
+    assert wrapped == []
