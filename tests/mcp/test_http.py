@@ -63,6 +63,16 @@ def test_tool_call_matches_core(client: TestClient) -> None:
     assert response.json()["result"]["structuredContent"]["valid"] is True
 
 
+def test_get_returns_405_instead_of_an_event_stream(client: TestClient) -> None:
+    response = client.get("/mcp")
+    assert response.status_code == 405
+    assert response.headers["allow"] == "POST"
+
+
+def test_get_still_requires_bearer_token(client: TestClient) -> None:
+    assert client.get("/mcp", headers={"Authorization": ""}).status_code == 401
+
+
 def test_requires_bearer_token(client: TestClient) -> None:
     response = client.post("/mcp", json=INITIALIZE, headers={"Authorization": ""})
     assert response.status_code == 401
