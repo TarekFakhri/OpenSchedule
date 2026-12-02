@@ -47,7 +47,7 @@ flowchart TD
     repair --> keep
 ```
 
-The planner makes a few tries and returns the one that leaves the fewest minutes unplaced. When nothing on the calendar has changed, every earlier block is kept, so a revision only moves what it has to.
+The planner makes a few tries and returns the one that leaves the least high-priority work unplaced. When nothing on the calendar has changed, every earlier block is kept, so a revision only moves what it has to.
 
 ## Rules the code follows
 

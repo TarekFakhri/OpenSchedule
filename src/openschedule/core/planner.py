@@ -68,8 +68,9 @@ def plan_schedule(
     are kept.
 
     Tasks go in dependency order, earliest deadline first, then by priority.
-    Each block takes the best ``suggest_placements`` slot, breaking ties
-    toward the lightest day; repeated tasks prefer days they don't occupy.
+    When not everything fits, lower-priority work is left out first. Each
+    block takes the best ``suggest_placements`` slot, breaking ties toward
+    the lightest day; repeated tasks prefer days they don't occupy.
     """
     if now is not None and now >= range.end:
         raise ValueError("now must be before the end of range")
@@ -94,7 +95,7 @@ def plan_schedule(
         if broken:
             rejected |= broken
             continue
-        if best is None or placed.missing_minutes < best[0].missing_minutes:
+        if best is None or placed.shortfall < best[0].shortfall:
             best = (placed, plan, validation)
         earlier = placed.prereq_deadlines()
         stuck = {u.task_id for u in placed.unplaced if u.reason == "no_slot"} - first
@@ -162,8 +163,15 @@ class _Placement:
         ]
 
     @property
-    def missing_minutes(self) -> int:
-        return sum(u.requested_minutes - u.scheduled_minutes for u in self.unplaced)
+    def shortfall(self) -> tuple[int, ...]:
+        """Unplaced minutes per priority, most important first, so attempts
+        compare by what they leave out of the highest priority."""
+        missing = [0] * len(_PRIORITY_RANK)
+        for u in self.unplaced:
+            missing[_PRIORITY_RANK[self.tasks[u.task_id].priority]] += (
+                u.requested_minutes - u.scheduled_minutes
+            )
+        return tuple(missing)
 
     def prereq_deadlines(self) -> dict[str, datetime]:
         """For each dependent that found no room, the latest its prerequisites may

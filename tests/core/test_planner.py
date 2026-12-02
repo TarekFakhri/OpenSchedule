@@ -295,3 +295,15 @@ def test_plans_around_unavailable_hours() -> None:
         start, end = block.start.astimezone(NYC), block.end.astimezone(NYC)
         if start.weekday() < 5:
             assert end.hour <= 9 or start.hour >= 17, block
+
+
+def test_drops_lower_priority_work_when_both_cannot_fit() -> None:
+    day = TimeRange(start=_at(7, 8), end=_at(8))
+    tasks = (
+        Task(id="low", title="Low", estimated_minutes=600, priority="low", deadline=_at(7, 20)),
+        Task(
+            id="crit", title="Crit", estimated_minutes=600, priority="critical", deadline=_at(7, 23)
+        ),
+    )
+    result = core.plan_schedule(tasks, (), day, TZ)
+    assert [u.task_id for u in result.unplaced] == ["low"]
