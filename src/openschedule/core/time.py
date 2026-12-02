@@ -35,50 +35,6 @@ BAND_START_HOURS: tuple[int, ...] = tuple(sorted({low for low, _, _ in _TIME_OF_
 
 
 # ---------------------------------------------------------------------------
-# Parsing / tz coercion
-# ---------------------------------------------------------------------------
-
-
-def parse_instant(value: str | datetime, tz: tzinfo | None = None) -> datetime:
-    """Parse an ISO 8601 datetime or all-day date string into a tz-aware
-    ``datetime``.
-
-    - ``"YYYY-MM-DD"`` → midnight in ``tz`` (which must then be provided).
-    - ISO 8601 with offset (``"...+05:00"``, ``"...Z"``) → as written.
-    - Naive ISO 8601 → ``ValueError`` unless ``tz`` is given, in which case
-      ``tz`` is attached.
-    """
-    if isinstance(value, datetime):
-        if value.tzinfo is not None:
-            return value
-        if tz is None:
-            raise ValueError("naive datetime requires an explicit tz")
-        return value.replace(tzinfo=tz)
-
-    text = value.strip()
-    if len(text) == 10 and text[4] == "-" and text[7] == "-":
-        if tz is None:
-            raise ValueError(f"all-day date {text!r} requires an explicit tz")
-        d = date.fromisoformat(text)
-        return datetime(d.year, d.month, d.day, tzinfo=tz)
-
-    normalized = text.replace("Z", "+00:00")
-    parsed = datetime.fromisoformat(normalized)
-    if parsed.tzinfo is None:
-        if tz is None:
-            raise ValueError(f"naive datetime {text!r} requires an explicit tz")
-        parsed = parsed.replace(tzinfo=tz)
-    return parsed
-
-
-def to_tz(value: datetime, tz: tzinfo) -> datetime:
-    """Convert a tz-aware ``datetime`` into ``tz``. Raises if naive."""
-    if value.tzinfo is None:
-        raise ValueError("cannot convert naive datetime")
-    return value.astimezone(tz)
-
-
-# ---------------------------------------------------------------------------
 # Calendar helpers
 # ---------------------------------------------------------------------------
 
@@ -147,10 +103,6 @@ def bedtime_limit_for(local_date: date, bedtime_hhmm: str, tz: tzinfo) -> dateti
 
 
 Interval = tuple[datetime, datetime]
-
-
-def overlaps(a: Interval, b: Interval) -> bool:
-    return a[0] < b[1] and b[0] < a[1]
 
 
 def merge_intervals(intervals: Iterable[Interval]) -> list[Interval]:

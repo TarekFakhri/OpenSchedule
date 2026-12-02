@@ -54,9 +54,10 @@ the frozen result is serialized back to JSON.
 3. Implement the function in a new `core/` module and re-export it from
    `core/__init__.py`.
 4. Add unit tests under `tests/core/`.
-5. Register it in `mcp/server.py`, `api/app.py` (with a request envelope
-   in `api/schemas.py`), and `cli/main.py`, each a one- or two-line
-   wrapper, with a contract test per transport.
+5. Add a request envelope with a `run()` method to `api/schemas.py`; the
+   REST route in `api/app.py` and the CLI command in `cli/main.py` both
+   call `req.run()`, with a contract test for each. Expose it in
+   `mcp/server.py` only if agents need it directly.
 6. Document it in `docs/primitives.md`.
 
 ## Stateless by design

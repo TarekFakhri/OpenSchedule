@@ -96,7 +96,7 @@ def describe_doctrine_cmd(
 ) -> None:
     """Print the full Doctrine record for ``NAME``."""
     request = DescribeDoctrineRequest(name=name)
-    doctrine = core.describe_doctrine(request.name)
+    doctrine = request.run()
     if rich:
         stdout_console.print(f"[bold]{doctrine.name}[/bold]")
         stdout_console.print(doctrine.description)
@@ -121,29 +121,21 @@ def describe_doctrine_cmd(
 def derive_weekly_targets_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
     """Aggregate per-task minute requests into per-category weekly targets."""
     req = _read_input(DeriveWeeklyTargetsRequest, input)
-    _emit(list(core.derive_weekly_targets(req.tasks)), pretty)
+    _emit(req.run(), pretty)
 
 
 @app.command("derive-policy")
 def derive_policy_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
     """Project a doctrine plus optional sparse overrides into a Policy."""
     req = _read_input(DerivePolicyRequest, input)
-    _emit(
-        core.derive_policy(
-            timezone=req.timezone,
-            doctrine=req.doctrine,
-            overrides=req.overrides,
-            range=req.range,
-        ),
-        pretty,
-    )
+    _emit(req.run(), pretty)
 
 
 @app.command("apply-session-hints")
 def apply_session_hints_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
     """Fill in min/max/preferred block fields from the doctrine."""
     req = _read_input(ApplySessionHintsRequest, input)
-    _emit(list(core.apply_session_hints(req.tasks, doctrine=req.doctrine)), pretty)
+    _emit(req.run(), pretty)
 
 
 # ---------------------------------------------------------------------------
@@ -158,49 +150,28 @@ def compute_availability_windows_cmd(
 ) -> None:
     """Annotated free intervals for the given busy + range + policy."""
     req = _read_input(ComputeAvailabilityWindowsRequest, input)
-    _emit(list(core.compute_availability_windows(req.busy, req.range, req.policy)), pretty)
+    _emit(req.run(), pretty)
 
 
 @app.command("feasibility-report")
 def feasibility_report_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
     """Up-front go/no-go report with structured infeasibility reasons."""
     req = _read_input(FeasibilityReportRequest, input)
-    _emit(core.feasibility_report(req.tasks, req.availability, req.policy), pretty)
+    _emit(req.run(), pretty)
 
 
 @app.command("prepare-schedule")
 def prepare_schedule_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
     """Policy, hinted tasks, availability, and feasibility in one call."""
     req = _read_input(PrepareScheduleRequest, input)
-    _emit(
-        core.prepare_schedule(
-            req.tasks,
-            req.busy,
-            req.range,
-            req.timezone,
-            doctrine=req.doctrine,
-            overrides=req.overrides,
-        ),
-        pretty,
-    )
+    _emit(req.run(), pretty)
 
 
 @app.command("plan-schedule")
 def plan_schedule_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
     """Place every task into a complete, validated plan."""
     req = _read_input(PlanScheduleRequest, input)
-    _emit(
-        core.plan_schedule(
-            req.tasks,
-            req.busy,
-            req.range,
-            req.timezone,
-            doctrine=req.doctrine,
-            overrides=req.overrides,
-            fixed_blocks=req.fixed_blocks,
-        ),
-        pretty,
-    )
+    _emit(req.run(), pretty)
 
 
 # ---------------------------------------------------------------------------
@@ -213,15 +184,7 @@ def suggest_placements_cmd(input: InputOption = None, pretty: PrettyOption = Tru
     """Rank candidate slots for a single task."""
     req = _read_input(SuggestPlacementsRequest, input)
     _emit(
-        list(
-            core.suggest_placements(
-                req.task,
-                req.availability,
-                req.policy,
-                current_plan=req.current_plan,
-                limit=req.limit,
-            )
-        ),
+        list(req.run()),
         pretty,
     )
 
@@ -230,24 +193,14 @@ def suggest_placements_cmd(input: InputOption = None, pretty: PrettyOption = Tru
 def check_block_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
     """Pre-flight check for a single candidate block."""
     req = _read_input(CheckBlockRequest, input)
-    _emit(
-        core.check_block(
-            candidate=req.candidate,
-            current_plan=req.current_plan,
-            busy=req.busy,
-            policy=req.policy,
-            tasks=req.tasks,
-            availability=req.availability,
-        ),
-        pretty,
-    )
+    _emit(req.run(), pretty)
 
 
 @app.command("validate-plan")
 def validate_plan_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
     """Validate a full plan against busy + policy + tasks."""
     req = _read_input(ValidatePlanRequest, input)
-    _emit(core.validate_plan(req.plan, req.busy, req.policy, req.tasks), pretty)
+    _emit(req.run(), pretty)
 
 
 @app.command("describe-policy")
@@ -258,7 +211,7 @@ def describe_policy_cmd(
 ) -> None:
     """Render a structured human-readable summary of a Policy."""
     req = _read_input(DescribePolicyRequest, input)
-    summary = core.describe_policy(req.policy)
+    summary = req.run()
     if rich:
         stdout_console.print(f"[bold]{summary.headline}[/bold]")
         for bullet in summary.bullets:

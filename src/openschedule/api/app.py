@@ -95,86 +95,53 @@ def create_app(api_key: str | None = None) -> FastAPI:
 
     @app.post("/v1/describe_doctrine")
     def describe_doctrine(req: DescribeDoctrineRequest) -> Doctrine:
-        return core.describe_doctrine(req.name)
+        return req.run()
 
     @app.post("/v1/derive_weekly_targets")
     def derive_weekly_targets(req: DeriveWeeklyTargetsRequest) -> tuple[WeeklyTarget, ...]:
-        return core.derive_weekly_targets(req.tasks)
+        return req.run()
 
     @app.post("/v1/derive_policy")
     def derive_policy(req: DerivePolicyRequest) -> Policy:
-        return core.derive_policy(
-            timezone=req.timezone,
-            doctrine=req.doctrine,
-            overrides=req.overrides,
-            range=req.range,
-        )
+        return req.run()
 
     @app.post("/v1/apply_session_hints")
     def apply_session_hints(req: ApplySessionHintsRequest) -> tuple[Task, ...]:
-        return core.apply_session_hints(req.tasks, doctrine=req.doctrine)
+        return req.run()
 
     @app.post("/v1/compute_availability_windows")
     def compute_availability_windows(
         req: ComputeAvailabilityWindowsRequest,
     ) -> tuple[AvailabilityWindow, ...]:
-        return core.compute_availability_windows(req.busy, req.range, req.policy)
+        return req.run()
 
     @app.post("/v1/feasibility_report")
     def feasibility_report(req: FeasibilityReportRequest) -> FeasibilityReport:
-        return core.feasibility_report(req.tasks, req.availability, req.policy)
+        return req.run()
 
     @app.post("/v1/prepare_schedule")
     def prepare_schedule(req: PrepareScheduleRequest) -> ScheduleContext:
-        return core.prepare_schedule(
-            req.tasks,
-            req.busy,
-            req.range,
-            req.timezone,
-            doctrine=req.doctrine,
-            overrides=req.overrides,
-        )
+        return req.run()
 
     @app.post("/v1/plan_schedule")
     def plan_schedule(req: PlanScheduleRequest) -> ScheduleResult:
-        return core.plan_schedule(
-            req.tasks,
-            req.busy,
-            req.range,
-            req.timezone,
-            doctrine=req.doctrine,
-            overrides=req.overrides,
-            fixed_blocks=req.fixed_blocks,
-        )
+        return req.run()
 
     @app.post("/v1/suggest_placements")
     def suggest_placements(req: SuggestPlacementsRequest) -> tuple[RankedSlot, ...]:
-        return core.suggest_placements(
-            req.task,
-            req.availability,
-            req.policy,
-            current_plan=req.current_plan,
-            limit=req.limit,
-        )
+        return req.run()
 
     @app.post("/v1/check_block")
     def check_block(req: CheckBlockRequest) -> CheckResult:
-        return core.check_block(
-            candidate=req.candidate,
-            current_plan=req.current_plan,
-            busy=req.busy,
-            policy=req.policy,
-            tasks=req.tasks,
-            availability=req.availability,
-        )
+        return req.run()
 
     @app.post("/v1/validate_plan")
     def validate_plan(req: ValidatePlanRequest) -> ValidationResult:
-        return core.validate_plan(req.plan, req.busy, req.policy, req.tasks)
+        return req.run()
 
     @app.post("/v1/describe_policy")
     def describe_policy(req: DescribePolicyRequest) -> PolicySummary:
-        return core.describe_policy(req.policy)
+        return req.run()
 
     @app.exception_handler(UnknownDoctrineError)
     async def _unknown_doctrine(_: Request, exc: UnknownDoctrineError) -> Response:

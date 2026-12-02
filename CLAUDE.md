@@ -58,7 +58,7 @@ Determinism invariants (don't break these):
 2. Add issue or reason variants (if any) to their union in `core/types.py` with a unique `code` Literal.
 3. Implement the function in a new file under `core/` (one primitive per file unless trivially related).
 4. Add unit tests under `tests/core/` and a contract test per transport under `tests/{mcp,api,cli}/`.
-5. Register the primitive in `src/openschedule/mcp/server.py`, `src/openschedule/api/app.py`, and `src/openschedule/cli/main.py`. The transport additions are 5–10 lines each.
+5. Add a request envelope with a `run()` method to `src/openschedule/api/schemas.py`, then expose it as a REST route in `api/app.py` and a CLI command in `cli/main.py` that both call `req.run()`. Add it to `mcp/server.py` only if agents need it directly; MCP stays deliberately small.
 6. Add a section to `docs/primitives.md`.
 
 ## Repo conventions

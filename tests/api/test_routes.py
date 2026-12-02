@@ -281,3 +281,20 @@ def test_extra_fields_rejected(client: TestClient) -> None:
         },
     )
     assert resp.status_code == 422
+
+
+def test_plan_schedule_replans_from_now(client: TestClient) -> None:
+    tasks = [Task(id="t1", title="x", estimated_minutes=60)]
+    earlier = ScheduleBlock(
+        id="t1-1", title="x", task_id="t1", start=_at(2026, 5, 27, 9), end=_at(2026, 5, 27, 10)
+    )
+    payload = {
+        "tasks": [t.model_dump(mode="json") for t in tasks],
+        "busy": [],
+        "range": WEEK.model_dump(mode="json"),
+        "timezone": "America/New_York",
+        "now": _at(2026, 5, 26, 12).isoformat(),
+        "movable_blocks": [earlier.model_dump(mode="json")],
+    }
+    resp = client.post("/v1/plan_schedule", json=payload)
+    assert resp.json()["changes"] == {"kept": ["t1-1"], "removed": [], "added": []}

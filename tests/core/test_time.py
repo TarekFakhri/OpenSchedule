@@ -13,11 +13,8 @@ from openschedule.core.time import (
     duration_minutes,
     is_weekend,
     merge_intervals,
-    overlaps,
-    parse_instant,
     subtract_intervals,
     time_of_day_bands_in,
-    to_tz,
     weekday_of,
 )
 
@@ -29,69 +26,8 @@ def _at(year: int, month: int, day: int, hour: int = 0, minute: int = 0) -> date
 
 
 # ---------------------------------------------------------------------------
-# parse_instant
+# Weekday and time-of-day classification
 # ---------------------------------------------------------------------------
-
-
-def test_parse_instant_z_suffix() -> None:
-    assert parse_instant("2026-05-25T09:00:00Z") == datetime(2026, 5, 25, 9, tzinfo=UTC)
-
-
-def test_parse_instant_with_offset() -> None:
-    parsed = parse_instant("2026-05-25T09:00:00-04:00")
-    assert parsed.tzinfo is not None
-    assert parsed.utcoffset() == datetime(2026, 5, 25, tzinfo=NYC).utcoffset()
-    # Equivalent UTC instant.
-    assert parsed.astimezone(UTC) == datetime(2026, 5, 25, 13, tzinfo=UTC)
-
-
-def test_parse_instant_all_day_requires_tz() -> None:
-    with pytest.raises(ValueError, match="all-day"):
-        parse_instant("2026-05-25")
-
-
-def test_parse_instant_all_day_with_tz() -> None:
-    assert parse_instant("2026-05-25", tz=NYC) == datetime(2026, 5, 25, tzinfo=NYC)
-
-
-def test_parse_instant_naive_requires_tz() -> None:
-    with pytest.raises(ValueError, match="naive"):
-        parse_instant("2026-05-25T09:00:00")
-
-
-def test_parse_instant_naive_with_tz_attaches_tz() -> None:
-    assert parse_instant("2026-05-25T09:00:00", tz=NYC) == datetime(2026, 5, 25, 9, tzinfo=NYC)
-
-
-def test_parse_instant_passthrough_for_aware_datetime() -> None:
-    dt = _at(2026, 5, 25, 9)
-    assert parse_instant(dt) is dt
-
-
-def test_parse_instant_naive_datetime_requires_tz() -> None:
-    naive = datetime(2026, 5, 25, 9)
-    with pytest.raises(ValueError, match="naive"):
-        parse_instant(naive)
-
-
-def test_parse_instant_naive_datetime_with_tz_attaches_tz() -> None:
-    naive = datetime(2026, 5, 25, 9)
-    assert parse_instant(naive, tz=NYC).tzinfo == NYC
-
-
-# ---------------------------------------------------------------------------
-# to_tz / weekday / classification
-# ---------------------------------------------------------------------------
-
-
-def test_to_tz_round_trip() -> None:
-    nyc = datetime(2026, 5, 25, 9, tzinfo=NYC)
-    assert to_tz(nyc, UTC).astimezone(NYC) == nyc
-
-
-def test_to_tz_rejects_naive() -> None:
-    with pytest.raises(ValueError, match="naive"):
-        to_tz(datetime(2026, 5, 25, 9), UTC)
 
 
 def test_weekday_of() -> None:
@@ -163,14 +99,6 @@ def test_bedtime_limit_clock_time() -> None:
 # ---------------------------------------------------------------------------
 # Interval algebra
 # ---------------------------------------------------------------------------
-
-
-def test_overlaps_yes_and_no() -> None:
-    a = (_at(2026, 5, 25, 9), _at(2026, 5, 25, 10))
-    b = (_at(2026, 5, 25, 9, 30), _at(2026, 5, 25, 10, 30))
-    c = (_at(2026, 5, 25, 11), _at(2026, 5, 25, 12))
-    assert overlaps(a, b)
-    assert not overlaps(a, c)
 
 
 def test_merge_intervals_handles_overlap_and_touching() -> None:
