@@ -42,7 +42,7 @@ All logic lives in `src/openschedule/core/`. The `mcp/`, `api/`, and `cli/` pack
 - `core/doctrines/`: one `Doctrine` constant per file (`default`, `pomodoro`, `ultradian`, `deep_work`, `buffered`). The `default` doctrine stays neutral: no weekend cap and no buffer beyond the user's break.
 - `api/schemas.py`: one request model per function, each with a `run()` that REST and the CLI both call.
 - `mcp/server.py`: exposes only `plan_schedule` and `validate_plan`, because agents pay tokens for every tool they can see.
-- `asgi.py`: the API key check, and the rule that HTTP serving beyond localhost requires `OPENSCHEDULE_API_KEY`. `mcp/hosted.py` is the app Vercel runs.
+- `asgi.py`: the API key check, and the rule that HTTP serving beyond localhost requires `OPENSCHEDULE_API_KEY`. `mcp/hosted.py` is the app Vercel runs, through `deploy/vercel_app.py` because Vercel resolves entrypoints from the repo root.
 
 Rules that must hold:
 

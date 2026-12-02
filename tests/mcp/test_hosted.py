@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import importlib
+import runpy
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -33,3 +35,13 @@ def test_gates_requests_with_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     with TestClient(_load(monkeypatch).app, base_url="https://openschedule.example") as client:
         assert client.post("/mcp", json={}).status_code == 401
         assert client.get("/healthz").status_code == 200
+
+
+def test_vercel_entrypoint_serves_the_hosted_app(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENSCHEDULE_API_KEY", "s3cret")
+    monkeypatch.delitem(sys.modules, MODULE, raising=False)
+    entry = Path(__file__).parents[2] / "deploy" / "vercel_app.py"
+    namespace = runpy.run_path(str(entry))
+    with TestClient(namespace["app"], base_url="https://openschedule.example") as client:
+        assert client.get("/healthz").status_code == 200
+        assert client.post("/mcp", json={}).status_code == 401

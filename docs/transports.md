@@ -31,7 +31,7 @@ Set `OPENSCHEDULE_API_KEY` to require `Authorization: Bearer <key>`. Binding bey
 
 ### Hosting on Vercel
 
-`pyproject.toml` points Vercel at `openschedule.mcp.hosted:app`, which refuses to start without a key.
+`pyproject.toml` points Vercel at `deploy/vercel_app.py`, which serves `openschedule.mcp.hosted:app` and refuses to start without a key. Choose the **Python** framework preset and the repository root as the root directory.
 
 1. Import the repository at <https://vercel.com/new>.
 2. Set `OPENSCHEDULE_API_KEY` (for example, `openssl rand -hex 32`) and deploy.
