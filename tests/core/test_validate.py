@@ -17,7 +17,7 @@ from openschedule.core.types import (
     UnavailableHours,
     WeeklyTarget,
 )
-from openschedule.core.validate import validate_plan
+from openschedule.core.validate import validate_with_policy
 
 NYC = ZoneInfo("America/New_York")
 
@@ -54,7 +54,7 @@ def _block(
 
 
 def test_empty_plan_is_valid() -> None:
-    result = validate_plan(Plan(range=WEEK), [], POLICY, [])
+    result = validate_with_policy(Plan(range=WEEK), [], POLICY, [])
     assert result.valid
     assert result.issues == ()
 
@@ -70,7 +70,7 @@ def test_overlap_detected() -> None:
         _block("b", _at(2026, 5, 25, 10), _at(2026, 5, 25, 12)),
     )
     plan = Plan(range=WEEK, blocks=blocks)
-    result = validate_plan(plan, [], POLICY, [])
+    result = validate_with_policy(plan, [], POLICY, [])
     assert not result.valid
     assert any(issue.code == "overlap" for issue in result.issues)
 
@@ -81,7 +81,7 @@ def test_busy_conflict_detected() -> None:
         range=WEEK,
         blocks=(_block("a", _at(2026, 5, 25, 9, 30), _at(2026, 5, 25, 10, 30)),),
     )
-    result = validate_plan(plan, busy, POLICY, [])
+    result = validate_with_policy(plan, busy, POLICY, [])
     assert not result.valid
     assert any(issue.code == "busy_conflict" for issue in result.issues)
 
@@ -100,7 +100,7 @@ def test_bedtime_violation_at_22_30() -> None:
         range=WEEK,
         blocks=(_block("a", _at(2026, 5, 25, 22), _at(2026, 5, 25, 23)),),
     )
-    result = validate_plan(plan, [], policy, [])
+    result = validate_with_policy(plan, [], policy, [])
     assert any(issue.code == "bedtime_violation" for issue in result.issues)
 
 
@@ -113,13 +113,13 @@ def test_no_bedtime_violation_when_block_ends_at_cutoff() -> None:
         range=WEEK,
         blocks=(_block("a", _at(2026, 5, 25, 21), _at(2026, 5, 25, 22, 30)),),
     )
-    result = validate_plan(plan, [], policy, [])
+    result = validate_with_policy(plan, [], policy, [])
     assert all(issue.code != "bedtime_violation" for issue in result.issues)
 
 
 def test_block_before_day_start_is_flagged() -> None:
     plan = Plan(range=WEEK, blocks=(_block("a", _at(2026, 5, 25, 6), _at(2026, 5, 25, 9)),))
-    result = validate_plan(plan, [], POLICY, [])
+    result = validate_with_policy(plan, [], POLICY, [])
     [issue] = [i for i in result.issues if i.code == "before_day_start"]
     assert issue.severity == "error"
     assert issue.day_start == "08:00"
@@ -127,7 +127,7 @@ def test_block_before_day_start_is_flagged() -> None:
 
 def test_block_at_day_start_is_allowed() -> None:
     plan = Plan(range=WEEK, blocks=(_block("a", _at(2026, 5, 25, 8), _at(2026, 5, 25, 9)),))
-    result = validate_plan(plan, [], POLICY, [])
+    result = validate_with_policy(plan, [], POLICY, [])
     assert all(i.code != "before_day_start" for i in result.issues)
 
 
@@ -148,7 +148,7 @@ def test_short_break_warning() -> None:
             _block("b", _at(2026, 5, 25, 10, 5), _at(2026, 5, 25, 11)),
         ),
     )
-    result = validate_plan(plan, [], policy, [])
+    result = validate_with_policy(plan, [], policy, [])
     short = [i for i in result.issues if i.code == "short_break"]
     assert short
     assert short[0].severity == "warn"
@@ -184,7 +184,7 @@ def test_oversized_block_via_session_hint() -> None:
             ),
         ),
     )
-    result = validate_plan(plan, [], policy, [])
+    result = validate_with_policy(plan, [], policy, [])
     assert any(issue.code == "oversized_block" for issue in result.issues)
 
 
@@ -200,7 +200,7 @@ def test_weekend_cap_warning() -> None:
     )
     blocks = (_block("a", _at(2026, 5, 30, 9), _at(2026, 5, 30, 11)),)
     plan = Plan(range=WEEK, blocks=blocks)
-    result = validate_plan(plan, [], policy, [])
+    result = validate_with_policy(plan, [], policy, [])
     assert any(issue.code == "weekend_cap" for issue in result.issues)
 
 
@@ -222,7 +222,7 @@ def test_unknown_category_warning() -> None:
         ),
     )
     tasks = [Task(id="t1", title="x", category="Piano")]
-    result = validate_plan(plan, [], POLICY, tasks)
+    result = validate_with_policy(plan, [], POLICY, tasks)
     assert any(issue.code == "unknown_category" for issue in result.issues)
 
 
@@ -249,7 +249,7 @@ def test_weekly_target_exceeded() -> None:
             ),
         ),
     )
-    result = validate_plan(plan, [], policy, [])
+    result = validate_with_policy(plan, [], policy, [])
     assert any(issue.code == "weekly_target_exceeded" for issue in result.issues)
 
 
@@ -260,7 +260,7 @@ def test_weekly_target_exceeded() -> None:
 
 def test_uncovered_task_emits_info_issue() -> None:
     tasks = [Task(id="t1", title="x", desired_total_minutes=60)]
-    result = validate_plan(Plan(range=WEEK), [], POLICY, tasks)
+    result = validate_with_policy(Plan(range=WEEK), [], POLICY, tasks)
     assert any(issue.code == "task_uncovered" for issue in result.issues)
     assert result.valid  # info-level only
 
@@ -271,7 +271,7 @@ def test_partial_coverage_reports_remaining_minutes() -> None:
         range=WEEK,
         blocks=(_block("a", _at(2026, 5, 25, 9), _at(2026, 5, 25, 10), task_id="t1"),),
     )
-    result = validate_plan(plan, [], POLICY, tasks)
+    result = validate_with_policy(plan, [], POLICY, tasks)
     [issue] = [i for i in result.issues if i.code == "task_uncovered"]
     assert issue.scheduled_minutes == 60
     assert issue.requested_minutes == 120
@@ -283,7 +283,7 @@ def test_full_coverage_no_uncovered_issue() -> None:
         range=WEEK,
         blocks=(_block("a", _at(2026, 5, 25, 9), _at(2026, 5, 25, 10), task_id="t1"),),
     )
-    result = validate_plan(plan, [], POLICY, tasks)
+    result = validate_with_policy(plan, [], POLICY, tasks)
     assert all(issue.code != "task_uncovered" for issue in result.issues)
 
 
@@ -306,7 +306,7 @@ def test_deadline_missed_error() -> None:
         range=WEEK,
         blocks=(_block("a", _at(2026, 5, 25, 11), _at(2026, 5, 25, 12), task_id="t1"),),
     )
-    result = validate_plan(plan, [], POLICY, tasks)
+    result = validate_with_policy(plan, [], POLICY, tasks)
     assert not result.valid
     assert any(issue.code == "deadline_missed" for issue in result.issues)
 
@@ -323,7 +323,7 @@ def test_separate_days_flags_two_sessions_on_one_day() -> None:
             id="b", title="Gym", task_id="gym", start=_at(2026, 5, 25, 18), end=_at(2026, 5, 25, 19)
         ),
     )
-    result = validate_plan(Plan(range=WEEK, blocks=blocks), [], POLICY, [gym])
+    result = validate_with_policy(Plan(range=WEEK, blocks=blocks), [], POLICY, [gym])
     [issue] = [i for i in result.issues if i.code == "same_day"]
     assert (issue.block_id, issue.other_block_id) == ("b", "a")
     assert not result.valid
@@ -341,7 +341,7 @@ def test_block_in_unavailable_hours_is_flagged() -> None:
     plan = Plan(range=WEEK, blocks=(_block("b1", _at(2026, 5, 25, 16), _at(2026, 5, 25, 18)),))
     [issue] = [
         i
-        for i in validate_plan(plan, [], WORK_POLICY, []).issues
+        for i in validate_with_policy(plan, [], WORK_POLICY, []).issues
         if i.code == "unavailable_conflict"
     ]
     assert issue.severity == "error"
@@ -360,11 +360,11 @@ def test_block_outside_unavailable_hours_is_allowed() -> None:
             _block("saturday", _at(2026, 5, 30, 10), _at(2026, 5, 30, 11)),
         ),
     )
-    assert validate_plan(plan, [], WORK_POLICY, []).valid
+    assert validate_with_policy(plan, [], WORK_POLICY, []).valid
 
 
 def test_unavailable_hours_follow_local_time_across_daylight_saving() -> None:
     # Clocks fall back on Sunday 2026-11-01, so 09:00 Monday is 14:00 UTC.
     week = TimeRange(start=_at(2026, 10, 26), end=_at(2026, 11, 7))
     plan = Plan(range=week, blocks=(_block("b1", _at(2026, 11, 2, 8), _at(2026, 11, 2, 9)),))
-    assert validate_plan(plan, [], WORK_POLICY, []).valid
+    assert validate_with_policy(plan, [], WORK_POLICY, []).valid

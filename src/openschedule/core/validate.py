@@ -10,6 +10,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
+from openschedule.core.hints import apply_session_hints
+from openschedule.core.policy import derive_policy
 from openschedule.core.tasks import requested_minutes
 from openschedule.core.time import (
     bedtime_limit_for,
@@ -44,8 +46,10 @@ if TYPE_CHECKING:
 
     from openschedule.core.types import (
         BusyWindow,
+        DoctrineName,
         Plan,
         Policy,
+        PolicyOverrides,
         ScheduleBlock,
         Task,
         ValidationIssue,
@@ -55,10 +59,27 @@ if TYPE_CHECKING:
 
 def validate_plan(
     plan: Plan,
+    tasks: Sequence[Task],
+    busy: Sequence[BusyWindow],
+    timezone: str,
+    doctrine: DoctrineName = "default",
+    overrides: PolicyOverrides | None = None,
+) -> ValidationResult:
+    """Check ``plan`` with the policy and session hints ``plan_schedule`` uses
+    for the same ``timezone``, ``doctrine``, and ``overrides``."""
+    policy = derive_policy(
+        timezone=timezone, doctrine=doctrine, overrides=overrides, range=plan.range
+    )
+    return validate_with_policy(plan, busy, policy, apply_session_hints(tasks, doctrine=doctrine))
+
+
+def validate_with_policy(
+    plan: Plan,
     busy: Sequence[BusyWindow],
     policy: Policy,
     tasks: Sequence[Task],
 ) -> ValidationResult:
+    """Check ``plan`` against an already resolved ``policy``."""
     issues: list[ValidationIssue] = []
     issues.extend(_overlap_issues(plan.blocks))
     issues.extend(_busy_conflict_issues(plan.blocks, busy))

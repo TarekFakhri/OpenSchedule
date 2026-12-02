@@ -124,9 +124,9 @@ async def test_validate_plan_round_trips_discriminated_union(server: MCPServer[N
     plan = Plan(range=WEEK, blocks=blocks)
     args = {
         "plan": plan.model_dump(mode="json"),
-        "busy": [],
-        "policy": POLICY.model_dump(mode="json"),
         "tasks": [],
+        "busy": [],
+        "timezone": "America/New_York",
     }
     via_mcp = await _call(server, "validate_plan", args)
     assert via_mcp["valid"] is False

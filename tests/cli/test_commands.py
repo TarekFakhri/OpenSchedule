@@ -204,9 +204,9 @@ def test_validate_plan_returns_overlap() -> None:
     plan = Plan(range=WEEK, blocks=blocks)
     payload = {
         "plan": plan.model_dump(mode="json"),
-        "busy": [],
-        "policy": POLICY.model_dump(mode="json"),
         "tasks": [],
+        "busy": [],
+        "timezone": "America/New_York",
     }
     result = runner.invoke(app, ["validate-plan"], input=json.dumps(payload))
     assert result.exit_code == 0

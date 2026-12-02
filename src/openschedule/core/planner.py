@@ -20,7 +20,7 @@ from openschedule.core.types import (
     TimeRange,
     UnplacedTask,
 )
-from openschedule.core.validate import validate_plan
+from openschedule.core.validate import validate_with_policy
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -90,7 +90,7 @@ def plan_schedule(
             context, attempt, busy, window, [*fixed_blocks, *started], upcoming, rejected, first
         )
         plan = Plan(range=range, blocks=tuple(sorted(placed.blocks, key=lambda b: (b.start, b.id))))
-        validation = validate_plan(plan, busy, context.policy, context.tasks)
+        validation = validate_with_policy(plan, busy, context.policy, context.tasks)
         broken = _blocks_with_errors(validation, placed.kept)
         if broken:
             rejected |= broken
@@ -108,7 +108,7 @@ def plan_schedule(
 
     plan, changes = _diff(plan, movable_blocks, fixed_blocks)
     if changes.moved:
-        validation = validate_plan(plan, busy, context.policy, context.tasks)
+        validation = validate_with_policy(plan, busy, context.policy, context.tasks)
     return ScheduleResult(
         policy=context.policy,
         plan=plan,

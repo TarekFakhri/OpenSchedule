@@ -321,3 +321,9 @@ def test_drops_lower_priority_work_when_both_cannot_fit() -> None:
     )
     result = core.plan_schedule(tasks, (), day, TZ)
     assert [u.task_id for u in result.unplaced] == ["low"]
+
+
+def test_validate_plan_agrees_with_plan_schedule() -> None:
+    result = _plan()
+    validation = core.validate_plan(result.plan, TASKS, BUSY, TZ, doctrine="buffered")
+    assert validation == result.validation

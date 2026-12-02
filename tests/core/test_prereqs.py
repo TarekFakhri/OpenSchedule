@@ -14,7 +14,7 @@ from openschedule.core.types import (
     Task,
     TimeRange,
 )
-from openschedule.core.validate import validate_plan
+from openschedule.core.validate import validate_with_policy
 
 NYC = ZoneInfo("America/New_York")
 
@@ -50,7 +50,7 @@ def test_no_violation_when_prereq_finishes_before_dependent_starts() -> None:
             _block("bb", _at(2026, 5, 25, 11), _at(2026, 5, 25, 12), task_id="b"),
         ),
     )
-    result = validate_plan(plan, [], POLICY, tasks)
+    result = validate_with_policy(plan, [], POLICY, tasks)
     assert all(issue.code != "prereq_violation" for issue in result.issues)
 
 
@@ -66,7 +66,7 @@ def test_violation_when_dependent_starts_before_prereq_ends() -> None:
             _block("bb", _at(2026, 5, 25, 9), _at(2026, 5, 25, 10), task_id="b"),
         ),
     )
-    result = validate_plan(plan, [], POLICY, tasks)
+    result = validate_with_policy(plan, [], POLICY, tasks)
     [issue] = [i for i in result.issues if i.code == "prereq_violation"]
     assert issue.severity == "error"
     assert issue.task_id == "b"
@@ -84,7 +84,7 @@ def test_violation_when_prereq_unscheduled() -> None:
         range=WEEK,
         blocks=(_block("bb", _at(2026, 5, 25, 9), _at(2026, 5, 25, 10), task_id="b"),),
     )
-    result = validate_plan(plan, [], POLICY, tasks)
+    result = validate_with_policy(plan, [], POLICY, tasks)
     [issue] = [i for i in result.issues if i.code == "prereq_violation"]
     assert issue.reason == "prereq_unscheduled"
     assert issue.task_id == "b"
@@ -106,7 +106,7 @@ def test_multiple_prereqs_take_max_end() -> None:
             _block("bb", _at(2026, 5, 25, 11, 30), _at(2026, 5, 25, 12, 30), task_id="b"),
         ),
     )
-    result = validate_plan(plan, [], POLICY, tasks)
+    result = validate_with_policy(plan, [], POLICY, tasks)
     violations = [i for i in result.issues if i.code == "prereq_violation"]
     assert len(violations) == 1
     assert violations[0].prereq_task_id == "a2"
@@ -126,7 +126,7 @@ def test_split_prereq_uses_latest_block_end() -> None:
             _block("bb", _at(2026, 5, 25, 11), _at(2026, 5, 25, 12), task_id="b"),
         ),
     )
-    result = validate_plan(plan, [], POLICY, tasks)
+    result = validate_with_policy(plan, [], POLICY, tasks)
     [issue] = [i for i in result.issues if i.code == "prereq_violation"]
     assert "15:00" in issue.details
 

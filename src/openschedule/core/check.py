@@ -17,7 +17,7 @@ from openschedule.core.types import (
     Plan,
     RankedSlot,
 )
-from openschedule.core.validate import validate_plan
+from openschedule.core.validate import validate_with_policy
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -50,7 +50,7 @@ def check_block(
         range=current_plan.range,
         blocks=(*current_plan.blocks, candidate),
     )
-    full_result = validate_plan(extended, busy, policy, tasks)
+    full_result = validate_with_policy(extended, busy, policy, tasks)
     candidate_issues = _issues_about(full_result.issues, candidate.id)
     has_error = any(issue.severity == "error" for issue in candidate_issues)
     ok = not has_error

@@ -139,9 +139,9 @@ Pre-flight check for a single candidate. Runs the same validators as `validate_p
 
 ---
 
-## `validate_plan(plan, busy, policy, tasks) -> ValidationResult`
+## `validate_plan(plan, tasks, busy, timezone, doctrine="default", overrides=None) -> ValidationResult`
 
-Full-plan validation. **Never raises**; every constraint surfaces as a structured `ValidationIssue`.
+Full-plan validation. **Never raises**; every constraint surfaces as a structured `ValidationIssue`. It takes the same `timezone`, `doctrine`, and `overrides` as `plan_schedule` and applies the same session hints, so a plan from `plan_schedule` validates exactly as it did there. `validate_with_policy(plan, busy, policy, tasks)` does the same check against a policy you already resolved.
 
 `ValidationIssue` codes (discriminated on `code`):
 

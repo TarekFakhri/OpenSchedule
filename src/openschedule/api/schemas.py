@@ -156,12 +156,21 @@ class CheckBlockRequest(_Strict):
 
 class ValidatePlanRequest(_Strict):
     plan: Plan
-    busy: Sequence[BusyWindow]
-    policy: Policy
     tasks: Sequence[Task]
+    busy: Sequence[BusyWindow]
+    timezone: str
+    doctrine: DoctrineName = "default"
+    overrides: PolicyOverrides | None = None
 
     def run(self) -> ValidationResult:
-        return core.validate_plan(self.plan, self.busy, self.policy, self.tasks)
+        return core.validate_plan(
+            self.plan,
+            self.tasks,
+            self.busy,
+            self.timezone,
+            doctrine=self.doctrine,
+            overrides=self.overrides,
+        )
 
 
 class DescribePolicyRequest(_Strict):

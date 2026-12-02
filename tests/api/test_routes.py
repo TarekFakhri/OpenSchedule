@@ -237,9 +237,9 @@ def test_validate_plan_returns_structured_issues(client: TestClient) -> None:
     plan = Plan(range=WEEK, blocks=blocks)
     payload = {
         "plan": plan.model_dump(mode="json"),
-        "busy": [],
-        "policy": POLICY.model_dump(mode="json"),
         "tasks": [],
+        "busy": [],
+        "timezone": "America/New_York",
     }
     resp = client.post("/v1/validate_plan", json=payload)
     assert resp.status_code == 200

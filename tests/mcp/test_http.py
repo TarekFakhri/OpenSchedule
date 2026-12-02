@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from starlette.testclient import TestClient
 
-from openschedule import core
 from openschedule.mcp import __main__ as entrypoint
 from openschedule.mcp.http import build_http_app
 
@@ -54,9 +53,8 @@ def test_initialize_reports_server_identity(client: TestClient) -> None:
 
 
 def test_tool_call_matches_core(client: TestClient) -> None:
-    policy = core.derive_policy(timezone="UTC")
     plan = {"range": {"start": "2026-05-25T00:00:00Z", "end": "2026-05-26T00:00:00Z"}}
-    arguments = {"plan": plan, "busy": [], "policy": policy.model_dump(mode="json"), "tasks": []}
+    arguments = {"plan": plan, "tasks": [], "busy": [], "timezone": "UTC"}
     response = client.post(
         "/mcp", json=_rpc("tools/call", {"name": "validate_plan", "arguments": arguments})
     )

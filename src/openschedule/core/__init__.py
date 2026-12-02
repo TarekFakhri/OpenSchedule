@@ -74,7 +74,7 @@ from openschedule.core.types import (
     WeeklyTarget,
     WeeklyTargetExceededIssue,
 )
-from openschedule.core.validate import validate_plan
+from openschedule.core.validate import validate_plan, validate_with_policy
 from openschedule.core.weekly_targets import derive_weekly_targets
 
 __all__ = [
@@ -150,4 +150,5 @@ __all__ = [
     "suggest_placements",
     "time",
     "validate_plan",
+    "validate_with_policy",
 ]

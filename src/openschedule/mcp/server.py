@@ -17,7 +17,6 @@ from openschedule.core.types import (
     BusyWindow,
     DoctrineName,
     Plan,
-    Policy,
     PolicyOverrides,
     ScheduleBlock,
     ScheduleResult,
@@ -40,7 +39,8 @@ INSTRUCTIONS = "\n".join(
         "event to its new times, delete changes.removed.",
         "4. When not everything fits, lower-priority tasks are left out first. Relay each "
         "unplaced task's suggested_fix and let the user decide.",
-        "5. validate_plan checks a plan edited by hand, using the policy plan_schedule returned.",
+        "5. validate_plan checks a plan edited by hand. Pass it the same timezone, doctrine, and "
+        "overrides as plan_schedule.",
     )
 )
 
@@ -84,11 +84,13 @@ def build_server() -> MCPServer[None]:
     @app.tool()
     def validate_plan(
         plan: Plan,
-        busy: Sequence[BusyWindow],
-        policy: Policy,
         tasks: Sequence[Task],
+        busy: Sequence[BusyWindow],
+        timezone: str,
+        doctrine: DoctrineName = "default",
+        overrides: PolicyOverrides | None = None,
     ) -> ValidationResult:
         """Check a plan against the calendar and policy, returning every problem as an issue."""
-        return core.validate_plan(plan, busy, policy, tasks)
+        return core.validate_plan(plan, tasks, busy, timezone, doctrine, overrides)
 
     return app
