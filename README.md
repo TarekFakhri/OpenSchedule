@@ -26,20 +26,11 @@ The agent supplies judgment and conversation. OpenSchedule guarantees that rehea
 
 | | |
 |---|---|
-| `plan_schedule` | a complete, validated plan in one call |
-| `prepare_schedule` | policy, hinted tasks, availability, and feasibility in one call |
-| `list_doctrines`, `describe_doctrine` | enumerate scheduling philosophies |
-| `derive_policy` | project a doctrine and sparse overrides into a `Policy` |
-| `derive_weekly_targets` | roll per-task minutes up into per-category targets |
-| `apply_session_hints` | fill block sizes from the doctrine |
-| `compute_availability_windows` | annotated free intervals |
-| `feasibility_report` | go/no-go with structured reasons |
-| `suggest_placements` | ranked slots for one task, with reason codes |
-| `check_block` | pre-flight one block and offer alternatives |
-| `validate_plan` | full-plan check; never raises |
-| `describe_policy` | human-readable policy summary |
+| `plan_schedule` | places every task and returns the calendar changes, what didn't fit, and why |
+| `validate_plan` | checks a plan and returns every problem as a typed issue |
+| `list_doctrines`, `describe_doctrine` | enumerate scheduling styles |
 
-Signatures and issue codes: [`docs/primitives.md`](docs/primitives.md).
+Signatures, issue codes, and the building blocks Python callers can use on their own: [`docs/primitives.md`](docs/primitives.md).
 
 ## Doctrines
 

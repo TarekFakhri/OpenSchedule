@@ -1,8 +1,8 @@
 """FastAPI app factory.
 
-Each route is one POST per primitive. Request/response shapes come
-straight from ``openschedule.core.types`` (and the request envelopes in
-:mod:`openschedule.api.schemas`).
+One route per public function. Request/response shapes come straight
+from ``openschedule.core.types`` and the request envelopes in
+:mod:`openschedule.api.schemas`.
 
 Passing ``api_key`` gates every route except ``/healthz`` behind
 ``Authorization: Bearer <api_key>``.
@@ -19,42 +19,24 @@ from fastapi.responses import JSONResponse
 
 from openschedule import __version__, core
 from openschedule.api.schemas import (
-    ApplySessionHintsRequest,
-    CheckBlockRequest,
-    ComputeAvailabilityWindowsRequest,
-    DerivePolicyRequest,
-    DeriveWeeklyTargetsRequest,
     DescribeDoctrineRequest,
-    DescribePolicyRequest,
-    FeasibilityReportRequest,
     PlanScheduleRequest,
-    PrepareScheduleRequest,
-    SuggestPlacementsRequest,
     ValidatePlanRequest,
 )
 from openschedule.asgi import BearerAuthMiddleware
 from openschedule.core.errors import UnknownDoctrineError
 from openschedule.core.types import (
-    AvailabilityWindow,
-    CheckResult,
     Doctrine,
     DoctrineSummary,
-    FeasibilityReport,
-    Policy,
-    PolicySummary,
-    RankedSlot,
-    ScheduleContext,
     ScheduleResult,
-    Task,
     ValidationResult,
-    WeeklyTarget,
 )
 
 REQUEST_ID_HEADER = "x-request-id"
 
 
 def create_app(api_key: str | None = None) -> FastAPI:
-    """Construct the FastAPI app with every primitive registered."""
+    """Construct the FastAPI app with the public functions registered."""
     app = FastAPI(
         title="OpenSchedule",
         version=__version__,
@@ -97,50 +79,12 @@ def create_app(api_key: str | None = None) -> FastAPI:
     def describe_doctrine(req: DescribeDoctrineRequest) -> Doctrine:
         return req.run()
 
-    @app.post("/v1/derive_weekly_targets")
-    def derive_weekly_targets(req: DeriveWeeklyTargetsRequest) -> tuple[WeeklyTarget, ...]:
-        return req.run()
-
-    @app.post("/v1/derive_policy")
-    def derive_policy(req: DerivePolicyRequest) -> Policy:
-        return req.run()
-
-    @app.post("/v1/apply_session_hints")
-    def apply_session_hints(req: ApplySessionHintsRequest) -> tuple[Task, ...]:
-        return req.run()
-
-    @app.post("/v1/compute_availability_windows")
-    def compute_availability_windows(
-        req: ComputeAvailabilityWindowsRequest,
-    ) -> tuple[AvailabilityWindow, ...]:
-        return req.run()
-
-    @app.post("/v1/feasibility_report")
-    def feasibility_report(req: FeasibilityReportRequest) -> FeasibilityReport:
-        return req.run()
-
-    @app.post("/v1/prepare_schedule")
-    def prepare_schedule(req: PrepareScheduleRequest) -> ScheduleContext:
-        return req.run()
-
     @app.post("/v1/plan_schedule")
     def plan_schedule(req: PlanScheduleRequest) -> ScheduleResult:
         return req.run()
 
-    @app.post("/v1/suggest_placements")
-    def suggest_placements(req: SuggestPlacementsRequest) -> tuple[RankedSlot, ...]:
-        return req.run()
-
-    @app.post("/v1/check_block")
-    def check_block(req: CheckBlockRequest) -> CheckResult:
-        return req.run()
-
     @app.post("/v1/validate_plan")
     def validate_plan(req: ValidatePlanRequest) -> ValidationResult:
-        return req.run()
-
-    @app.post("/v1/describe_policy")
-    def describe_policy(req: DescribePolicyRequest) -> PolicySummary:
         return req.run()
 
     @app.exception_handler(UnknownDoctrineError)

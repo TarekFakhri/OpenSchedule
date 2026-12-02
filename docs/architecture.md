@@ -7,13 +7,13 @@ flowchart TD
     agent["AI agents<br/>(Claude Code, Poke, ...)"] -->|"MCP: plan_schedule, validate_plan"| mcp["mcp/<br/>MCP server over stdio or HTTP"]
     service["Scripts and services"] -->|"HTTP + JSON"| api["api/<br/>REST API"]
     terminal["Terminal"] -->|"JSON on stdin"| cli["cli/<br/>command line"]
-    api --> requests["api/schemas.py<br/>one request model per function"]
+    api --> requests["api/schemas.py<br/>one request model per public function"]
     cli --> requests
     mcp --> core["core/<br/>scheduling functions, no I/O"]
     requests --> core
 ```
 
-MCP offers agents only the two functions they need, because every tool an agent can see costs it tokens on every call. REST and the command line offer every function in [`primitives.md`](primitives.md).
+MCP offers agents only the two functions they need, because every tool an agent can see costs it tokens on every call. REST and the command line offer the four public functions in [`primitives.md`](primitives.md). The building blocks behind them stay in Python, since every function a transport serves is one more to keep working for its callers.
 
 ## Code map
 
@@ -30,7 +30,7 @@ MCP offers agents only the two functions they need, because every tool an agent 
 | `core/policy.py`, `core/doctrines/` | Scheduling styles (`default`, `pomodoro`, ...) and the user's overrides |
 | `core/hints.py`, `core/tasks.py` | Block sizes per task and the time each task still needs |
 | `core/time.py` | Timezone-aware date and interval helpers |
-| `api/schemas.py` | Request models shared by REST and the CLI, each with a `run()` that calls its function |
+| `api/schemas.py` | Request models shared by REST and the CLI, each with a `run()` that calls its public function |
 | `mcp/http.py`, `mcp/hosted.py` | HTTP serving, and the app Vercel runs |
 | `asgi.py` | API key check and the rule against serving beyond localhost without one |
 
@@ -62,9 +62,8 @@ The planner makes a few tries and returns the one that leaves the least high-pri
 
 1. Add its input and output models to `core/types.py`, plus any new issue codes.
 2. Write the function in a new module under `core/`, export it from `core/__init__.py`, and test it under `tests/core/`.
-3. Add a request model with a `run()` method to `api/schemas.py`, then a REST route in `api/app.py` and a command in `cli/main.py` that both call `req.run()`. Test each.
-4. Expose it over MCP in `mcp/server.py` only if agents need it directly.
-5. Document it in [`primitives.md`](primitives.md).
+3. If callers outside Python need it, add a request model with a `run()` method to `api/schemas.py`, then a REST route in `api/app.py` and a command in `cli/main.py` that both call `req.run()`. Test each. Expose it over MCP in `mcp/server.py` only if agents need it directly.
+4. Document it in [`primitives.md`](primitives.md), as a public function or a building block.
 
 ## What it deliberately leaves out
 

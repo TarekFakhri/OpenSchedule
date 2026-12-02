@@ -1,8 +1,7 @@
-"""Typer CLI exposing every primitive as a kebab-cased subcommand.
+"""Typer CLI exposing each public function as a kebab-cased subcommand.
 
 Inputs come from ``--input <file.json>`` or stdin. Outputs are JSON
-written to stdout. The ``--rich`` flag switches the two human-friendly
-``describe-*`` commands to a rich-rendered text view.
+written to stdout. ``describe-doctrine --rich`` prints a text view.
 """
 
 from __future__ import annotations
@@ -18,17 +17,8 @@ from rich.console import Console
 
 from openschedule import core
 from openschedule.api.schemas import (
-    ApplySessionHintsRequest,
-    CheckBlockRequest,
-    ComputeAvailabilityWindowsRequest,
-    DerivePolicyRequest,
-    DeriveWeeklyTargetsRequest,
     DescribeDoctrineRequest,
-    DescribePolicyRequest,
-    FeasibilityReportRequest,
     PlanScheduleRequest,
-    PrepareScheduleRequest,
-    SuggestPlacementsRequest,
     ValidatePlanRequest,
 )
 from openschedule.core.types import DoctrineName
@@ -39,7 +29,6 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
-console = Console(stderr=True)
 stdout_console = Console()
 
 InputOption = Annotated[
@@ -51,9 +40,7 @@ InputOption = Annotated[
     ),
 ]
 PrettyOption = Annotated[bool, typer.Option("--pretty/--compact", help="Pretty-print JSON output.")]
-RichOption = Annotated[
-    bool, typer.Option("--rich", help="Render a human-readable view (describe commands only).")
-]
+RichOption = Annotated[bool, typer.Option("--rich", help="Render a human-readable view.")]
 
 
 def _read_input[T: BaseModel](model: type[T], path: Path | None) -> T:
@@ -113,58 +100,8 @@ def describe_doctrine_cmd(
 
 
 # ---------------------------------------------------------------------------
-# Policy / hints / weekly targets
+# Planning
 # ---------------------------------------------------------------------------
-
-
-@app.command("derive-weekly-targets")
-def derive_weekly_targets_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
-    """Aggregate per-task minute requests into per-category weekly targets."""
-    req = _read_input(DeriveWeeklyTargetsRequest, input)
-    _emit(req.run(), pretty)
-
-
-@app.command("derive-policy")
-def derive_policy_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
-    """Project a doctrine plus optional sparse overrides into a Policy."""
-    req = _read_input(DerivePolicyRequest, input)
-    _emit(req.run(), pretty)
-
-
-@app.command("apply-session-hints")
-def apply_session_hints_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
-    """Fill in min/max/preferred block fields from the doctrine."""
-    req = _read_input(ApplySessionHintsRequest, input)
-    _emit(req.run(), pretty)
-
-
-# ---------------------------------------------------------------------------
-# Availability / feasibility
-# ---------------------------------------------------------------------------
-
-
-@app.command("compute-availability-windows")
-def compute_availability_windows_cmd(
-    input: InputOption = None,
-    pretty: PrettyOption = True,
-) -> None:
-    """Annotated free intervals for the given busy + range + policy."""
-    req = _read_input(ComputeAvailabilityWindowsRequest, input)
-    _emit(req.run(), pretty)
-
-
-@app.command("feasibility-report")
-def feasibility_report_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
-    """Up-front go/no-go report with structured infeasibility reasons."""
-    req = _read_input(FeasibilityReportRequest, input)
-    _emit(req.run(), pretty)
-
-
-@app.command("prepare-schedule")
-def prepare_schedule_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
-    """Policy, hinted tasks, availability, and feasibility in one call."""
-    req = _read_input(PrepareScheduleRequest, input)
-    _emit(req.run(), pretty)
 
 
 @app.command("plan-schedule")
@@ -174,50 +111,11 @@ def plan_schedule_cmd(input: InputOption = None, pretty: PrettyOption = True) ->
     _emit(req.run(), pretty)
 
 
-# ---------------------------------------------------------------------------
-# Placement / check / validate
-# ---------------------------------------------------------------------------
-
-
-@app.command("suggest-placements")
-def suggest_placements_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
-    """Rank candidate slots for a single task."""
-    req = _read_input(SuggestPlacementsRequest, input)
-    _emit(
-        list(req.run()),
-        pretty,
-    )
-
-
-@app.command("check-block")
-def check_block_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
-    """Pre-flight check for a single candidate block."""
-    req = _read_input(CheckBlockRequest, input)
-    _emit(req.run(), pretty)
-
-
 @app.command("validate-plan")
 def validate_plan_cmd(input: InputOption = None, pretty: PrettyOption = True) -> None:
-    """Validate a full plan against busy + policy + tasks."""
+    """Check a plan against the calendar and policy."""
     req = _read_input(ValidatePlanRequest, input)
     _emit(req.run(), pretty)
-
-
-@app.command("describe-policy")
-def describe_policy_cmd(
-    input: InputOption = None,
-    pretty: PrettyOption = True,
-    rich: RichOption = False,
-) -> None:
-    """Render a structured human-readable summary of a Policy."""
-    req = _read_input(DescribePolicyRequest, input)
-    summary = req.run()
-    if rich:
-        stdout_console.print(f"[bold]{summary.headline}[/bold]")
-        for bullet in summary.bullets:
-            stdout_console.print(f"  • {bullet}")
-        return
-    _emit(summary, pretty)
 
 
 def main() -> None:

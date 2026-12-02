@@ -9,19 +9,9 @@ uv run openschedule list-doctrines | jq
 uv run openschedule describe-doctrine deep_work --rich
 ```
 
-## Prepare the week in one call
-
-The three files merge into a `prepare_schedule` request:
-
-```bash
-jq -s add examples/tasks.json examples/busy.json examples/policy_overrides.json \
-    | uv run openschedule prepare-schedule \
-    | jq .feasibility
-```
-
 ## Plan the week in one call
 
-The same payload produces a complete plan:
+The three files merge into a `plan_schedule` request:
 
 ```bash
 jq -s add examples/tasks.json examples/busy.json examples/policy_overrides.json \
@@ -35,7 +25,7 @@ jq -s add examples/tasks.json examples/busy.json examples/policy_overrides.json 
 uv run openschedule-api &
 
 jq -s add examples/tasks.json examples/busy.json examples/policy_overrides.json \
-    | curl -s -X POST http://127.0.0.1:8000/v1/prepare_schedule \
+    | curl -s -X POST http://127.0.0.1:8000/v1/plan_schedule \
         -H 'Content-Type: application/json' -d @- \
     | jq .feasibility
 ```
@@ -47,15 +37,15 @@ import json
 from pathlib import Path
 
 from openschedule import core
-from openschedule.api.schemas import PrepareScheduleRequest
+from openschedule.api.schemas import PlanScheduleRequest
 
 payload = {}
 for name in ("tasks", "busy", "policy_overrides"):
     payload |= json.loads(Path(f"examples/{name}.json").read_text())
-req = PrepareScheduleRequest.model_validate(payload)
+req = PlanScheduleRequest.model_validate(payload)
 
-context = core.prepare_schedule(
+result = core.plan_schedule(
     req.tasks, req.busy, req.range, req.timezone, doctrine=req.doctrine, overrides=req.overrides
 )
-print(context.feasibility)
+print(result.feasibility)
 ```
