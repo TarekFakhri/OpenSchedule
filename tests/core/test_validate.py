@@ -14,6 +14,7 @@ from openschedule.core.types import (
     SessionHint,
     Task,
     TimeRange,
+    UnavailableHours,
     WeeklyTarget,
 )
 from openschedule.core.validate import validate_plan
@@ -326,3 +327,44 @@ def test_separate_days_flags_two_sessions_on_one_day() -> None:
     [issue] = [i for i in result.issues if i.code == "same_day"]
     assert (issue.block_id, issue.other_block_id) == ("b", "a")
     assert not result.valid
+
+
+WORK = UnavailableHours(
+    days=("mon", "tue", "wed", "thu", "fri"), start="09:00", end="17:00", label="work"
+)
+WORK_POLICY = derive_policy(
+    timezone="America/New_York", overrides=PolicyOverrides(unavailable=(WORK,))
+)
+
+
+def test_block_in_unavailable_hours_is_flagged() -> None:
+    plan = Plan(range=WEEK, blocks=(_block("b1", _at(2026, 5, 25, 16), _at(2026, 5, 25, 18)),))
+    [issue] = [
+        i
+        for i in validate_plan(plan, [], WORK_POLICY, []).issues
+        if i.code == "unavailable_conflict"
+    ]
+    assert issue.severity == "error"
+    assert issue.label == "work"
+    assert (issue.unavailable_start, issue.unavailable_end) == (
+        _at(2026, 5, 25, 9),
+        _at(2026, 5, 25, 17),
+    )
+
+
+def test_block_outside_unavailable_hours_is_allowed() -> None:
+    plan = Plan(
+        range=WEEK,
+        blocks=(
+            _block("evening", _at(2026, 5, 25, 17), _at(2026, 5, 25, 18)),
+            _block("saturday", _at(2026, 5, 30, 10), _at(2026, 5, 30, 11)),
+        ),
+    )
+    assert validate_plan(plan, [], WORK_POLICY, []).valid
+
+
+def test_unavailable_hours_follow_local_time_across_daylight_saving() -> None:
+    # Clocks fall back on Sunday 2026-11-01, so 09:00 Monday is 14:00 UTC.
+    week = TimeRange(start=_at(2026, 10, 26), end=_at(2026, 11, 7))
+    plan = Plan(range=week, blocks=(_block("b1", _at(2026, 11, 2, 8), _at(2026, 11, 2, 9)),))
+    assert validate_plan(plan, [], WORK_POLICY, []).valid

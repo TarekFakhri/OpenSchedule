@@ -282,6 +282,24 @@ class Doctrine(_Frozen):
         return self
 
 
+class UnavailableHours(_Frozen):
+    """Hours that recur each week, such as work, when nothing may be scheduled.
+
+    An ``end`` of ``00:00`` means midnight at the end of the day.
+    """
+
+    days: tuple[Weekday, ...] = Field(min_length=1)
+    start: ClockTime
+    end: ClockTime
+    label: str | None = None
+
+    @model_validator(mode="after")
+    def _check_order(self) -> Self:
+        if self.end != "00:00" and self.start >= self.end:
+            raise ValueError("start must be before end")
+        return self
+
+
 class PolicyOverrides(_Frozen):
     """Sparse overrides applied on top of the doctrine projection.
 
@@ -296,6 +314,7 @@ class PolicyOverrides(_Frozen):
     transition_buffer_minutes: int | None = Field(default=None, ge=0)
     weekend_work_allowed: bool | None = None
     max_weekend_minutes_per_day: int | None = None
+    unavailable: tuple[UnavailableHours, ...] | None = None
     session_hints: tuple[SessionHint, ...] | None = None
     weekly_targets: tuple[WeeklyTarget, ...] | None = None
     custom_notes: str | None = None
@@ -317,6 +336,7 @@ class Policy(_Frozen):
     transition_buffer_minutes: int = Field(ge=0)
     weekend_work_allowed: bool
     max_weekend_minutes_per_day: int | None
+    unavailable: tuple[UnavailableHours, ...] = ()
     weekly_targets: tuple[WeeklyTarget, ...] = ()
     session_hints: tuple[SessionHint, ...] = ()
     custom_notes: str | None = None
@@ -495,6 +515,19 @@ class BusyConflictIssue(_ValidationIssueBase):
         return _require_tzaware(value)
 
 
+class UnavailableConflictIssue(_ValidationIssueBase):
+    code: Literal["unavailable_conflict"] = "unavailable_conflict"
+    block_id: str
+    unavailable_start: datetime
+    unavailable_end: datetime
+    label: str | None = None
+
+    @field_validator("unavailable_start", "unavailable_end")
+    @classmethod
+    def _tz_required(cls, value: datetime) -> datetime:
+        return _require_tzaware(value)
+
+
 class BedtimeViolationIssue(_ValidationIssueBase):
     code: Literal["bedtime_violation"] = "bedtime_violation"
     block_id: str
@@ -579,6 +612,7 @@ class PrereqViolationIssue(_ValidationIssueBase):
 ValidationIssue = Annotated[
     OverlapIssue
     | BusyConflictIssue
+    | UnavailableConflictIssue
     | BedtimeViolationIssue
     | BeforeDayStartIssue
     | ShortBreakIssue

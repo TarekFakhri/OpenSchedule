@@ -7,6 +7,7 @@ from openschedule.core.policy import derive_policy
 from openschedule.core.types import (
     PolicyOverrides,
     SessionHint,
+    UnavailableHours,
     WeeklyTarget,
 )
 
@@ -52,3 +53,9 @@ def test_summary_round_trip_via_raw() -> None:
     policy = derive_policy(timezone="UTC", doctrine="ultradian")
     summary = describe_policy(policy)
     assert summary.raw == policy
+
+
+def test_describe_lists_unavailable_hours() -> None:
+    work = UnavailableHours(days=("mon", "fri"), start="09:00", end="17:00", label="work")
+    policy = derive_policy(timezone="UTC", overrides=PolicyOverrides(unavailable=(work,)))
+    assert "Unavailable mon, fri 09:00-17:00 (work)." in describe_policy(policy).bullets

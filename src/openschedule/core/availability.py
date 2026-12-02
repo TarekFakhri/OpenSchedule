@@ -21,6 +21,7 @@ from openschedule.core.time import (
     merge_intervals,
     subtract_intervals,
     time_of_day_bands_in,
+    unavailable_between,
     weekday_of,
 )
 from openschedule.core.types import (
@@ -42,12 +43,14 @@ def compute_availability_windows(
     policy: Policy,
 ) -> tuple[AvailabilityWindow, ...]:
     """Return free intervals inside ``range`` not covered by any busy
-    window, with each remaining interval annotated for the agent."""
+    window or the policy's unavailable hours, with each remaining interval
+    annotated for the agent."""
     tz = ZoneInfo(policy.timezone)
     range_start = range.start.astimezone(tz)
     range_end = range.end.astimezone(tz)
 
-    busy_in_tz = _busy_intervals_in_tz(busy, tz)
+    unavailable = unavailable_between(range_start, range_end, policy.unavailable, tz)
+    busy_in_tz = [*_busy_intervals_in_tz(busy, tz), *(interval for interval, _ in unavailable)]
     free_intervals = _per_day_free_intervals(range_start, range_end, busy_in_tz, policy, tz)
 
     merged_busy = merge_intervals(busy_in_tz)

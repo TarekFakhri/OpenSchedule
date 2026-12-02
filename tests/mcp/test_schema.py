@@ -42,6 +42,7 @@ async def test_validate_plan_output_schema_preserves_issue_discriminator(
     assert {
         "overlap",
         "busy_conflict",
+        "unavailable_conflict",
         "bedtime_violation",
         "before_day_start",
         "short_break",

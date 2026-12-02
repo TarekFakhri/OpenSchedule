@@ -60,7 +60,8 @@ Aggregate per-task minute requests into per-category weekly targets. A task cont
 Project a doctrine plus optional sparse overrides into a Policy.
 
 - Scalars on `overrides` replace the doctrine value.
-- `session_hints` and `weekly_targets` replace wholesale with no element-level deep merge.
+- `unavailable`, `session_hints` and `weekly_targets` replace wholesale with no element-level deep merge.
+- `unavailable` lists hours that recur each week, such as work, when nothing may be scheduled: `{"days": ["mon", "tue", "wed", "thu", "fri"], "start": "09:00", "end": "17:00", "label": "work"}`. They are read in the policy's timezone, so they follow daylight saving time.
 - `weekly_targets` are NOT auto-derived. Pass them in via `overrides` if you've called `derive_weekly_targets` separately.
 
 ---
@@ -148,6 +149,7 @@ Full-plan validation. **Never raises**; every constraint surfaces as a structure
 |---|---|---|
 | `overlap` | error | two blocks overlap |
 | `busy_conflict` | error | a block overlaps a busy window |
+| `unavailable_conflict` | error | a block overlaps the policy's `unavailable` hours |
 | `before_day_start` | error | a block starts before the policy's `day_start` |
 | `bedtime_violation` | error | a block ends after the policy's bedtime |
 | `short_break` | warn | gap between blocks under `min_break_minutes` |

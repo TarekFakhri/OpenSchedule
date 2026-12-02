@@ -8,7 +8,15 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from openschedule import core
-from openschedule.core.types import BusyWindow, ScheduleBlock, ScheduleResult, Task, TimeRange
+from openschedule.core.types import (
+    BusyWindow,
+    PolicyOverrides,
+    ScheduleBlock,
+    ScheduleResult,
+    Task,
+    TimeRange,
+    UnavailableHours,
+)
 
 TZ = "America/New_York"
 NYC = ZoneInfo(TZ)
@@ -274,3 +282,16 @@ def test_dependent_stays_put_when_its_prerequisite_is_displaced() -> None:
     )
     assert result.changes.removed == ("r",)
     assert "s" in result.changes.kept
+
+
+def test_plans_around_unavailable_hours() -> None:
+    work = UnavailableHours(days=("mon", "tue", "wed", "thu", "fri"), start="09:00", end="17:00")
+    result = core.plan_schedule(
+        TASKS, BUSY, WEEK, TZ, overrides=PolicyOverrides(unavailable=(work,))
+    )
+    assert result.unplaced == ()
+    assert result.validation.valid
+    for block in result.plan.blocks:
+        start, end = block.start.astimezone(NYC), block.end.astimezone(NYC)
+        if start.weekday() < 5:
+            assert end.hour <= 9 or start.hour >= 17, block

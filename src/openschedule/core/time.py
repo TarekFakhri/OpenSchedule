@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from datetime import tzinfo
 
-    from openschedule.core.types import TimeOfDay, Weekday
+    from openschedule.core.types import TimeOfDay, UnavailableHours, Weekday
 
 # Iso 8601 weekday index (Mon = 0) → our Literal alias.
 _WEEKDAY_BY_INDEX: tuple[Weekday, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -95,6 +95,35 @@ def bedtime_limit_for(local_date: date, bedtime_hhmm: str, tz: tzinfo) -> dateti
     if hour == 0 and minute == 0:
         return datetime.combine(local_date + timedelta(days=1), time(0, 0), tzinfo=tz)
     return datetime.combine(local_date, time(hour, minute), tzinfo=tz)
+
+
+def unavailable_between(
+    start: datetime,
+    end: datetime,
+    rules: Iterable[UnavailableHours],
+    tz: tzinfo,
+) -> list[tuple[Interval, UnavailableHours]]:
+    """Return each occurrence of ``rules`` on the local dates from ``start``
+    to ``end``, paired with the rule it came from."""
+    rules = tuple(rules)
+    occurrences: list[tuple[Interval, UnavailableHours]] = []
+    local_date = start.astimezone(tz).date()
+    last_date = end.astimezone(tz).date()
+    while local_date <= last_date:
+        weekday = _WEEKDAY_BY_INDEX[local_date.weekday()]
+        occurrences.extend(
+            (
+                (
+                    day_start_for(local_date, rule.start, tz),
+                    bedtime_limit_for(local_date, rule.end, tz),
+                ),
+                rule,
+            )
+            for rule in rules
+            if weekday in rule.days
+        )
+        local_date += timedelta(days=1)
+    return occurrences
 
 
 # ---------------------------------------------------------------------------

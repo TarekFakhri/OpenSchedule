@@ -28,8 +28,8 @@ def derive_policy(
 
     Field-level merge rules:
     - Scalars on ``overrides`` replace the doctrine value.
-    - List/tuple fields (``session_hints``, ``weekly_targets``) replace
-      wholesale, with no element-level deep merge.
+    - List/tuple fields (``unavailable``, ``session_hints``,
+      ``weekly_targets``) replace wholesale, with no element-level deep merge.
     """
     doc = get_doctrine(doctrine)
     o = overrides or PolicyOverrides()
@@ -62,6 +62,7 @@ def derive_policy(
             if o.max_weekend_minutes_per_day is not None
             else doc.max_weekend_minutes_per_day
         ),
+        unavailable=o.unavailable if o.unavailable is not None else (),
         weekly_targets=o.weekly_targets if o.weekly_targets is not None else (),
         session_hints=o.session_hints if o.session_hints is not None else doc.session_hints,
         custom_notes=o.custom_notes,

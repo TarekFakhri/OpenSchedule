@@ -18,6 +18,7 @@ from openschedule.core.types import (
     SessionHint,
     Task,
     TimeRange,
+    UnavailableHours,
     ValidationResult,
 )
 
@@ -251,3 +252,17 @@ def test_task_supports_long_horizons() -> None:
     deadline = _utc(2026, 12, 31, 23, 59) + timedelta(seconds=0)
     task = Task(id="t1", title="x", deadline=deadline)
     assert task.deadline == deadline
+
+
+def test_unavailable_hours_require_start_before_end() -> None:
+    with pytest.raises(ValidationError):
+        UnavailableHours(days=("mon",), start="17:00", end="09:00")
+
+
+def test_unavailable_hours_may_run_to_midnight() -> None:
+    assert UnavailableHours(days=("fri",), start="18:00", end="00:00").end == "00:00"
+
+
+def test_unavailable_hours_need_at_least_one_day() -> None:
+    with pytest.raises(ValidationError):
+        UnavailableHours(days=(), start="09:00", end="17:00")

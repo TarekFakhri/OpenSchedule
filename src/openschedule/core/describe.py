@@ -23,6 +23,11 @@ def describe_policy(policy: Policy) -> PolicySummary:
         f"(transition buffer: {policy.transition_buffer_minutes}m)."
     )
     bullets.append(f"Maximum consecutive focus minutes: {policy.max_consecutive_focus_minutes}m.")
+    bullets.extend(
+        f"Unavailable {', '.join(rule.days)} {rule.start}-{rule.end}"
+        + (f" ({rule.label})." if rule.label else ".")
+        for rule in policy.unavailable
+    )
     if policy.max_weekend_minutes_per_day is not None:
         bullets.append(f"Weekend work cap: {policy.max_weekend_minutes_per_day}m per weekend day.")
 

@@ -14,6 +14,7 @@ from openschedule.core.types import (
     PolicyOverrides,
     SessionHint,
     TimeRange,
+    UnavailableHours,
 )
 
 NYC = ZoneInfo("America/New_York")
@@ -231,3 +232,28 @@ def test_window_partition_covers_range_exactly() -> None:
 def test_each_weekday_appears_once(expected_weekday: str) -> None:
     windows = compute_availability_windows([], WEEK, POLICY)
     assert any(w.weekday == expected_weekday for w in windows)
+
+
+WORK = UnavailableHours(
+    days=("mon", "tue", "wed", "thu", "fri"), start="09:00", end="17:00", label="work"
+)
+
+
+def test_unavailable_hours_are_removed_on_their_days_only() -> None:
+    policy = derive_policy(
+        timezone="America/New_York", overrides=PolicyOverrides(unavailable=(WORK,))
+    )
+    windows = compute_availability_windows([], WEEK, policy)
+    monday = [w for w in windows if w.start.date() == _at(2026, 5, 25).date()]
+    assert [(w.start.hour, w.end.hour) for w in monday] == [(8, 9), (17, 0)]
+    saturday = [w for w in windows if w.weekday == "sat"]
+    assert [w.duration_minutes for w in saturday] == [16 * 60]
+
+
+def test_window_after_unavailable_hours_counts_as_preceded_by_busy() -> None:
+    policy = derive_policy(
+        timezone="America/New_York", overrides=PolicyOverrides(unavailable=(WORK,))
+    )
+    windows = compute_availability_windows([], WEEK, policy)
+    evening = next(w for w in windows if w.start == _at(2026, 5, 25, 17))
+    assert evening.preceded_by_busy

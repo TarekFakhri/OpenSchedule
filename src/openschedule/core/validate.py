@@ -16,6 +16,7 @@ from openschedule.core.time import (
     day_start_for,
     duration_minutes,
     is_weekend,
+    unavailable_between,
     weekday_of,
 )
 from openschedule.core.types import (
@@ -30,6 +31,7 @@ from openschedule.core.types import (
     ShortBreakIssue,
     TaskCoverage,
     TaskUncoveredIssue,
+    UnavailableConflictIssue,
     UnknownCategoryIssue,
     ValidationResult,
     WeekendCapIssue,
@@ -60,6 +62,7 @@ def validate_plan(
     issues: list[ValidationIssue] = []
     issues.extend(_overlap_issues(plan.blocks))
     issues.extend(_busy_conflict_issues(plan.blocks, busy))
+    issues.extend(_unavailable_conflict_issues(plan.blocks, policy))
     issues.extend(_day_start_issues(plan.blocks, policy))
     issues.extend(_bedtime_issues(plan.blocks, policy))
     issues.extend(_short_break_issues(plan.blocks, policy))
@@ -129,6 +132,35 @@ def _busy_conflict_issues(
 # ---------------------------------------------------------------------------
 # Waking day / breaks / oversize
 # ---------------------------------------------------------------------------
+
+
+def _unavailable_conflict_issues(
+    blocks: Sequence[ScheduleBlock],
+    policy: Policy,
+) -> list[ValidationIssue]:
+    tz = ZoneInfo(policy.timezone)
+    issues: list[ValidationIssue] = []
+    for block in blocks:
+        for (start, end), rule in unavailable_between(
+            block.start, block.end, policy.unavailable, tz
+        ):
+            if block.start < end and start < block.end:
+                name = rule.label or "unavailable hours"
+                issues.append(
+                    UnavailableConflictIssue(
+                        severity="error",
+                        details=(
+                            f"Block {block.id!r} overlaps {name} "
+                            f"{start.isoformat()} to {end.isoformat()}."
+                        ),
+                        suggested_fix=f"Move {block.id!r} outside {rule.start}-{rule.end}.",
+                        block_id=block.id,
+                        unavailable_start=start,
+                        unavailable_end=end,
+                        label=rule.label,
+                    )
+                )
+    return issues
 
 
 def _day_start_issues(
