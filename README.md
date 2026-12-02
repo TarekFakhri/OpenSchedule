@@ -2,7 +2,7 @@
 
 Deterministic scheduling primitives for AI agents, served over MCP, REST, and a CLI.
 
-[![CI](https://github.com/TarekFakhri/OpenSchedule/actions/workflows/ci.yml/badge.svg)](https://github.com/TarekFakhri/OpenSchedule/actions/workflows/ci.yml)
+[![CI](https://github.com/TarekFakhri/OpenSchedule/workflows/CI/badge.svg)](https://github.com/TarekFakhri/OpenSchedule/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
