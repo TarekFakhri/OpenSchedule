@@ -39,7 +39,7 @@ All logic lives in `src/openschedule/core/`. The `mcp/`, `api/`, and `cli/` pack
 - `core/planner.py`: `plan_schedule`, the main entry point. It keeps earlier blocks that still fit, places the rest, and repairs failed attempts.
 - `core/placement.py`, `core/availability.py`, `core/feasibility.py`, `core/check.py`, `core/prepare.py`, `core/policy.py`, `core/hints.py`, `core/weekly_targets.py`, `core/describe.py`: one public function each. `core/validate.py` holds `validate_plan` and `validate_with_policy`, and `core/discovery.py` holds `list_doctrines` and `describe_doctrine`.
 - `core/tasks.py` and `core/time.py`: helpers shared across functions. `core/errors.py`: the few exceptions that do raise, such as `UnknownDoctrineError`.
-- `core/doctrines/`: one `Doctrine` constant per file (`default`, `pomodoro`, `ultradian`, `deep_work`, `buffered`). The `default` doctrine stays neutral: no weekend cap and no buffer beyond the user's break.
+- `core/doctrines/`: one `Doctrine` constant per file (`default`, `pomodoro`, `ultradian`, `deep_work`, `buffered`). The `default` doctrine stays neutral: no weekend cap and a short break.
 - `api/schemas.py`: one request model per public function (`plan_schedule`, `validate_plan`, `describe_doctrine`), each with a `run()` that REST and the CLI both call. The other `core` functions are building blocks for Python callers and are not served.
 - `mcp/server.py`: exposes only `plan_schedule` and `validate_plan`, because agents pay tokens for every tool they can see.
 - `asgi.py`: the API key check, and the rule that HTTP serving beyond localhost requires `OPENSCHEDULE_API_KEY`. `mcp/hosted.py` is the app Vercel runs, through `deploy/vercel_app.py` because Vercel resolves entrypoints from the repo root.

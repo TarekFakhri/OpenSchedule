@@ -119,7 +119,7 @@ Up-front go/no-go report on whether the task list fits in the availability under
 
 **Returns:** `{requested_minutes, available_minutes, gap_minutes, feasible, per_task: tuple[TaskFeasibility], reasons: tuple[InfeasibilityReason]}`
 
-`break_minutes` is the least break time any plan needs between blocks: a window holding several blocks needs `min_break_minutes + transition_buffer_minutes` between each pair. `gap_minutes` is `requested_minutes + break_minutes - available_minutes`, negative when there is room to spare.
+`break_minutes` is the least break time any plan needs between blocks: a window holding several blocks needs `min_break_minutes` between each pair. `gap_minutes` is `requested_minutes + break_minutes - available_minutes`, negative when there is room to spare.
 
 `InfeasibilityReason` variants (discriminated on `code`):
 
@@ -135,7 +135,7 @@ Every variant has a `suggested_fix: str` for the agent to display.
 
 ### `suggest_placements(task, availability, policy, current_plan=None, limit=10) -> tuple[RankedSlot, ...]`
 
-Rank candidate slots for the next block of a task, best first. Blocks of the task already in `current_plan` count toward its request, so a fully placed task gets no slots. Slots are carved around planned blocks, keep `min_break_minutes + transition_buffer_minutes` from neighbors, honor the task's deadline, `earliest_start`, `latest_end`, prereqs, and maximum block size, and stay within the policy's weekend allowance. Each `RankedSlot` carries `score` ∈ [0, 1] and the `PlacementReason` codes that contributed.
+Rank candidate slots for the next block of a task, best first. Blocks of the task already in `current_plan` count toward its request, so a fully placed task gets no slots. Slots are carved around planned blocks, keep `min_break_minutes` from neighbors, honor the task's deadline, `earliest_start`, `latest_end`, prereqs, and maximum block size, and stay within the policy's weekend allowance. Each `RankedSlot` carries `score` ∈ [0, 1] and the `PlacementReason` codes that contributed.
 
 `PlacementReason` codes:
 

@@ -37,7 +37,6 @@ def test_doctrine_invariants(name: DoctrineName) -> None:
     assert doctrine.default_min_block_minutes <= doctrine.default_preferred_block_minutes
     assert doctrine.default_preferred_block_minutes <= doctrine.default_max_block_minutes
     assert doctrine.min_break_minutes >= 0
-    assert doctrine.transition_buffer_minutes >= 0
     assert doctrine.max_consecutive_focus_minutes > 0
     assert doctrine.description.strip()
 
@@ -62,7 +61,6 @@ def test_doctrine_requires_min_le_max() -> None:
             default_preferred_block_minutes=90,
             min_break_minutes=0,
             max_consecutive_focus_minutes=120,
-            transition_buffer_minutes=0,
         )
 
 
@@ -71,6 +69,5 @@ def test_deep_work_disallows_weekends() -> None:
     assert deep.weekend_work_allowed is False
 
 
-def test_buffered_has_a_transition_buffer() -> None:
-    buf = get_doctrine("buffered")
-    assert buf.transition_buffer_minutes > 0
+def test_buffered_leaves_more_room_than_default() -> None:
+    assert get_doctrine("buffered").min_break_minutes > get_doctrine("default").min_break_minutes

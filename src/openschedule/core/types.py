@@ -86,11 +86,7 @@ def _require_waking_day(day_start: str, bedtime: str) -> None:
 
 ClockTime = Annotated[str, AfterValidator(_clock_time)]
 
-_BREAK = "Minimum minutes between consecutive blocks."
-_BUFFER = (
-    "Extra minutes added on top of min_break_minutes, so consecutive blocks sit "
-    "min_break_minutes + transition_buffer_minutes apart."
-)
+_BREAK = "Minimum minutes between consecutive blocks, and between a block and a busy event."
 
 
 # ---------------------------------------------------------------------------
@@ -280,7 +276,6 @@ class Doctrine(_Frozen):
     default_preferred_block_minutes: int = Field(gt=0)
     min_break_minutes: int = Field(ge=0, description=_BREAK)
     max_consecutive_focus_minutes: int = Field(gt=0)
-    transition_buffer_minutes: int = Field(ge=0, description=_BUFFER)
     weekend_work_allowed: bool = True
     max_weekend_minutes_per_day: int | None = None
     day_start: ClockTime = "08:00"
@@ -328,7 +323,6 @@ class PolicyOverrides(_Frozen):
     bedtime: ClockTime | None = None
     min_break_minutes: int | None = Field(default=None, ge=0, description=_BREAK)
     max_consecutive_focus_minutes: int | None = Field(default=None, gt=0)
-    transition_buffer_minutes: int | None = Field(default=None, ge=0, description=_BUFFER)
     weekend_work_allowed: bool | None = None
     max_weekend_minutes_per_day: int | None = None
     unavailable: tuple[UnavailableHours, ...] | None = None
@@ -350,7 +344,6 @@ class Policy(_Frozen):
     bedtime: ClockTime
     min_break_minutes: int = Field(ge=0, description=_BREAK)
     max_consecutive_focus_minutes: int = Field(gt=0)
-    transition_buffer_minutes: int = Field(ge=0, description=_BUFFER)
     weekend_work_allowed: bool
     max_weekend_minutes_per_day: int | None
     unavailable: tuple[UnavailableHours, ...] = ()

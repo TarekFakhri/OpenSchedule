@@ -1,9 +1,9 @@
 """Rank candidate placements for the next block of a single task.
 
 Slots are carved from the free space each availability window leaves
-after the plan's existing blocks, padded by the policy's break and
-transition buffer. Each ``RankedSlot`` carries the ``PlacementReason``
-codes behind its score, so the agent can explain or override the ranking.
+after the plan's existing blocks, padded by the policy's break. Each
+``RankedSlot`` carries the ``PlacementReason`` codes behind its score, so
+the agent can explain or override the ranking.
 """
 
 from __future__ import annotations
@@ -61,9 +61,9 @@ def suggest_placements(
 
     Blocks of ``task`` already in ``current_plan`` count toward its request,
     so a fully placed task gets no suggestions. Every slot keeps
-    ``min_break_minutes + transition_buffer_minutes`` from planned blocks and
-    adjacent busy windows, starts after the task's prereqs and
-    ``earliest_start``, ends by its deadline and ``latest_end``, and stays
+    ``min_break_minutes`` from planned blocks and adjacent busy windows,
+    starts after the task's prereqs and ``earliest_start``, ends by its
+    deadline and ``latest_end``, and stays
     within the policy's weekend allowance. Occurrences of a task with
     ``separate_days`` go on days the task doesn't already use.
     """
@@ -75,7 +75,7 @@ def suggest_placements(
     shortest = min(length, task.min_block_minutes or length) if task.splittable else length
     remaining = requested_minutes(task) - scheduled_minutes(task, blocks)
 
-    gap = _minutes(policy.min_break_minutes + policy.transition_buffer_minutes)
+    gap = _minutes(policy.min_break_minutes)
     occupied = [(b.start - gap, b.end + gap) for b in blocks]
     earliest, latest = _bounds(task, blocks)
     tz = ZoneInfo(policy.timezone)

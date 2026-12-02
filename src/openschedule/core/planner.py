@@ -141,7 +141,7 @@ class _Placement:
         self.reserved = {b.id for b in movable}
         self.original = {t.id: t for t in context.tasks}
         policy = context.policy
-        self.gap = timedelta(minutes=policy.min_break_minutes + policy.transition_buffer_minutes)
+        self.gap = timedelta(minutes=policy.min_break_minutes)
         self.tasks = {t.id: t for t in tasks}
         ordered, cyclic = _placement_order(tasks, first)
         # Keep every earlier block that still fits before placing anything new,

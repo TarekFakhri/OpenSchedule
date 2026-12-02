@@ -146,7 +146,6 @@ def test_doctrine_requires_min_le_preferred_le_max() -> None:
             default_preferred_block_minutes=45,
             min_break_minutes=0,
             max_consecutive_focus_minutes=120,
-            transition_buffer_minutes=0,
         )
 
 
@@ -160,7 +159,6 @@ def test_doctrine_rejects_malformed_bedtime() -> None:
             default_preferred_block_minutes=45,
             min_break_minutes=0,
             max_consecutive_focus_minutes=120,
-            transition_buffer_minutes=0,
             bedtime="2530",
         )
 
@@ -225,7 +223,6 @@ def test_policy_minimal_round_trip() -> None:
         bedtime="00:00",
         min_break_minutes=10,
         max_consecutive_focus_minutes=120,
-        transition_buffer_minutes=5,
         weekend_work_allowed=True,
         max_weekend_minutes_per_day=240,
     )
@@ -269,6 +266,6 @@ def test_unavailable_hours_need_at_least_one_day() -> None:
         UnavailableHours(days=(), start="09:00", end="17:00")
 
 
-def test_break_fields_explain_how_they_combine() -> None:
+def test_break_field_says_what_the_gap_covers() -> None:
     properties = PolicyOverrides.model_json_schema()["properties"]
-    assert "on top of min_break_minutes" in properties["transition_buffer_minutes"]["description"]
+    assert "between consecutive blocks" in properties["min_break_minutes"]["description"]

@@ -110,7 +110,7 @@ def _break_minutes(
     window, still leave this many breaks."""
     blocks = sum(_fewest_blocks(task) for task in tasks)
     breaks = max(0, blocks - len(availability))
-    return breaks * (policy.min_break_minutes + policy.transition_buffer_minutes)
+    return breaks * policy.min_break_minutes
 
 
 def _fewest_blocks(task: Task) -> int:

@@ -47,11 +47,6 @@ def derive_policy(
             if o.max_consecutive_focus_minutes is not None
             else doc.max_consecutive_focus_minutes
         ),
-        transition_buffer_minutes=(
-            o.transition_buffer_minutes
-            if o.transition_buffer_minutes is not None
-            else doc.transition_buffer_minutes
-        ),
         weekend_work_allowed=(
             o.weekend_work_allowed
             if o.weekend_work_allowed is not None

@@ -161,7 +161,7 @@ ERRANDS = (
 
 def test_breaks_between_blocks_count_against_the_time_available() -> None:
     policy = derive_policy(
-        timezone="America/New_York", overrides=PolicyOverrides(transition_buffer_minutes=5)
+        timezone="America/New_York", overrides=PolicyOverrides(min_break_minutes=15)
     )
     report = feasibility_report(ERRANDS, compute_availability_windows([], EVENING, policy), policy)
     assert (report.requested_minutes, report.break_minutes, report.available_minutes) == (

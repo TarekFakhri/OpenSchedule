@@ -20,7 +20,6 @@ DOCTRINE = Doctrine(
     default_preferred_block_minutes=60,
     min_break_minutes=10,
     max_consecutive_focus_minutes=120,
-    transition_buffer_minutes=0,
     weekend_work_allowed=True,
     day_start="08:00",
     bedtime="00:00",

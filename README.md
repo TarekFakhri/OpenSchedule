@@ -34,7 +34,7 @@ Signatures, issue codes, and the building blocks Python callers can use on their
 
 ## Doctrines
 
-`default`, `pomodoro`, `ultradian`, `deep_work`, and `buffered` set block sizes, breaks, buffers, and weekend rules. See [`docs/doctrines.md`](docs/doctrines.md).
+`default`, `pomodoro`, `ultradian`, `deep_work`, and `buffered` set block sizes, breaks, and weekend rules. See [`docs/doctrines.md`](docs/doctrines.md).
 
 ## Connect
 

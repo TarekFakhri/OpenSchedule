@@ -340,7 +340,7 @@ def test_no_slot_fix_counts_the_break_the_block_needs() -> None:
         Task(id="shave", title="Shave", estimated_minutes=10),
         Task(id="shower", title="Shower", estimated_minutes=10, depends_on=("shave",)),
     )
-    overrides = PolicyOverrides(transition_buffer_minutes=5)
+    overrides = PolicyOverrides(min_break_minutes=15)
     result = core.plan_schedule(tasks, (), evening, TZ, overrides=overrides)
     [unplaced] = result.unplaced
     assert unplaced.task_id == "shower"

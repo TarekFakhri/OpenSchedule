@@ -29,7 +29,6 @@ def _row(doctrine: Doctrine) -> list[str]:
         doctrine.default_max_block_minutes,
         doctrine.min_break_minutes,
         doctrine.max_consecutive_focus_minutes,
-        doctrine.transition_buffer_minutes,
     )
     return [*map(str, numbers), _weekend(doctrine)]
 

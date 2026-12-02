@@ -18,10 +18,7 @@ def describe_policy(policy: Policy) -> PolicySummary:
     )
 
     bullets: list[str] = []
-    bullets.append(
-        f"Minimum break between blocks: {policy.min_break_minutes}m "
-        f"(transition buffer: {policy.transition_buffer_minutes}m)."
-    )
+    bullets.append(f"Break between blocks: {policy.min_break_minutes}m.")
     bullets.append(f"Maximum consecutive focus minutes: {policy.max_consecutive_focus_minutes}m.")
     bullets.extend(
         f"Unavailable {', '.join(rule.days)} {rule.start}-{rule.end}"

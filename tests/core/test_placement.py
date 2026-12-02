@@ -144,12 +144,12 @@ def test_window_with_a_block_still_offers_the_rest() -> None:
     plan = _planned("b0", _at(2026, 5, 25, 8), _at(2026, 5, 25, 9))
     task = Task(id="t1", title="x", estimated_minutes=60)
     slots = suggest_placements(task, windows, POLICY, current_plan=plan)
-    gap = POLICY.min_break_minutes + POLICY.transition_buffer_minutes
+    gap = POLICY.min_break_minutes
     assert slots
     assert all(s.start >= _at(2026, 5, 25, 9, gap) for s in slots)
 
 
-def test_slots_keep_break_and_buffer_from_adjacent_busy() -> None:
+def test_slots_keep_the_break_from_adjacent_busy() -> None:
     policy = derive_policy(timezone="America/New_York", doctrine="buffered")
     busy = [BusyWindow(start=_at(2026, 5, 25, 8), end=_at(2026, 5, 25, 9))]
     windows = compute_availability_windows(busy, MONDAY, policy)
