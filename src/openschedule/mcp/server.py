@@ -82,8 +82,7 @@ def build_server() -> MCPServer[None]:
         policy: Policy,
         tasks: Sequence[Task],
     ) -> ValidationResult:
-        """Check a plan against the calendar and policy. Never raises; every problem is a
-        structured issue with a code, severity, and suggested fix."""
+        """Check a plan against the calendar and policy, returning every problem as an issue."""
         return core.validate_plan(plan, busy, policy, tasks)
 
     return app

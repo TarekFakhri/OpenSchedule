@@ -132,3 +132,8 @@ async def test_validate_plan_round_trips_discriminated_union(server: MCPServer[N
     assert via_mcp["valid"] is False
     codes = {issue["code"] for issue in via_mcp["issues"]}
     assert "overlap" in codes
+
+
+async def test_tool_descriptions_have_no_stray_indentation(server: MCPServer[None]) -> None:
+    for tool in await server.list_tools():
+        assert "\n " not in (tool.description or ""), tool.name
