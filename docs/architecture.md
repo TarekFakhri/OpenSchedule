@@ -1,53 +1,71 @@
 # Architecture
 
-All logic lives in the pure `core/` package. The three transports only translate shapes, so logic found in a transport is a bug.
+OpenSchedule is a Python library with three ways to call it. All scheduling logic lives in `core/`. The MCP server, REST API, and command line are thin wrappers that convert JSON to Python objects, call a `core` function, and convert the result back. If you find scheduling logic outside `core/`, it is a bug.
 
-```
-                 ┌────────────────────────────────────────────────┐
-                 │                openschedule.core               │
-                 │                                                │
-                 │  types · time · doctrines/ · discovery         │
-                 │  policy · weekly_targets · hints · availability│
-                 │  feasibility · prepare · placement · check     │
-                 │  validate · describe                           │
-                 └────────────┬───────────────────────────────────┘
-                              │  pure functions, no I/O
-              ┌───────────────┼───────────────┐
-              │               │               │
-        ┌─────▼─────┐    ┌────▼────┐    ┌─────▼─────┐
-        │   mcp/    │    │   api/  │    │   cli/    │
-        │stdio, HTTP│    │ FastAPI │    │   Typer   │
-        └───────────┘    └─────────┘    └───────────┘
+```mermaid
+flowchart TD
+    agent["AI agents<br/>(Claude Code, Poke, ...)"] -->|"MCP: plan_schedule, validate_plan"| mcp["mcp/<br/>MCP server over stdio or HTTP"]
+    service["Scripts and services"] -->|"HTTP + JSON"| api["api/<br/>REST API"]
+    terminal["Terminal"] -->|"JSON on stdin"| cli["cli/<br/>command line"]
+    api --> requests["api/schemas.py<br/>one request model per function"]
+    cli --> requests
+    mcp --> core["core/<br/>scheduling functions, no I/O"]
+    requests --> core
 ```
 
-`openschedule.asgi` holds the bind and bearer-token guards shared by the two HTTP transports.
+MCP offers agents only the two functions they need, because every tool an agent can see costs it tokens on every call. REST and the command line offer every function in [`primitives.md`](primitives.md).
 
-## Invariants
+## Code map
 
-1. **Pure functions.** Every primitive is `(inputs) -> output`: no I/O, globals, env reads, or `datetime.now()`. Callers supply any "now".
-2. **Tz-aware time.** Every datetime carries tzinfo, and the timezone is a required `Policy` field rather than process config.
-3. **Frozen models.** Inputs and outputs are frozen pydantic v2 models with `extra="forbid"`.
-4. **Discriminated unions.** `ValidationIssue` and `InfeasibilityReason` discriminate on `code`, so callers switch on it instead of parsing strings.
-5. **Closed `Literal` enums** for doctrine names, time of day, weekday, and severity. Adding a value is a deliberate API change.
-6. **Free-form categories.** Typos surface as `UnknownCategoryIssue` from `validate_plan` rather than as input rejection.
+| Path | What it does |
+|---|---|
+| `core/types.py` | Every input and output type, as immutable pydantic models |
+| `core/planner.py` | `plan_schedule`: places every task and returns the calendar changes |
+| `core/placement.py` | `suggest_placements`: ranks open slots for one task |
+| `core/prepare.py` | `prepare_schedule`: policy, availability, and feasibility in one call |
+| `core/availability.py` | Free time between busy events, within waking hours |
+| `core/feasibility.py` | Whether the requested work can fit before placing anything |
+| `core/validate.py` | `validate_plan`: every rule a finished plan must follow |
+| `core/check.py` | `check_block`: validates one proposed block against a plan |
+| `core/policy.py`, `core/doctrines/` | Scheduling styles (`default`, `pomodoro`, ...) and the user's overrides |
+| `core/hints.py`, `core/tasks.py` | Block sizes per task and the time each task still needs |
+| `core/time.py` | Timezone-aware date and interval helpers |
+| `api/schemas.py` | Request models shared by REST and the CLI, each with a `run()` that calls its function |
+| `mcp/http.py`, `mcp/hosted.py` | HTTP serving, and the app Vercel runs |
+| `asgi.py` | API key check and the rule against serving beyond localhost without one |
 
-## Request flow
+## How `plan_schedule` works
 
-Every transport follows the same path: pydantic parses the request into typed models, the transport calls `openschedule.core.<primitive>`, and the frozen result is serialized back to JSON.
+```mermaid
+flowchart TD
+    start["Tasks, busy events, earlier blocks, now"] --> prepare["Work out the policy, free time, and whether everything fits"]
+    prepare --> keep["Keep earlier blocks that still fit"]
+    keep --> place["Place what's left, task by task:<br/>dependencies first, then earliest deadline, then priority"]
+    place --> check{"Anything broken or left over?"}
+    check -->|"no"| done["Return the plan, calendar changes,<br/>unplaced tasks, and validation"]
+    check -->|"yes, try again"| repair["Release blocks that broke ordering,<br/>give prerequisites earlier deadlines,<br/>and place stuck tasks first"]
+    repair --> keep
+```
 
-## Adding a primitive
+The planner makes a few tries and returns the one that leaves the fewest minutes unplaced. When nothing on the calendar has changed, every earlier block is kept, so a revision only moves what it has to.
 
-1. Add input and output models to `core/types.py`.
-2. Add any new issue or reason variants to their union with a unique `code` literal.
-3. Implement the function in a new `core/` module and re-export it from `core/__init__.py`.
-4. Add unit tests under `tests/core/`.
-5. Add a request envelope with a `run()` method to `api/schemas.py`; the REST route in `api/app.py` and the CLI command in `cli/main.py` both call `req.run()`, with a contract test for each. Expose it in `mcp/server.py` only if agents need it directly.
-6. Document it in `docs/primitives.md`.
+## Rules the code follows
 
-## Stateless by design
+1. **No side effects.** Functions take inputs and return outputs. They never read the clock, files, network, or environment, so callers pass `now` themselves and the same inputs always give the same result.
+2. **Every time has a timezone.** Times without one are rejected, and the user's timezone is part of the policy rather than a server setting.
+3. **Data is immutable.** All types are frozen pydantic models that reject unknown fields.
+4. **Problems are data, not exceptions.** Each issue and each reason a request can't fit carries a `code`. Callers switch on the code instead of parsing messages.
+5. **Fixed choices are typed.** Doctrine names, weekdays, and severities are `Literal` types, so adding a value is a deliberate API change.
+6. **Categories are free text.** A misspelled category shows up as an `unknown_category` issue from `validate_plan` instead of an error.
 
-There is no run log, config file, or database. The agent keeps context across turns, and anything worth remembering belongs in its calendar or notes. Owning storage would force every consumer onto one schema.
+## Adding a function
 
-## Model-free by design
+1. Add its input and output models to `core/types.py`, plus any new issue codes.
+2. Write the function in a new module under `core/`, export it from `core/__init__.py`, and test it under `tests/core/`.
+3. Add a request model with a `run()` method to `api/schemas.py`, then a REST route in `api/app.py` and a command in `cli/main.py` that both call `req.run()`. Test each.
+4. Expose it over MCP in `mcp/server.py` only if agents need it directly.
+5. Document it in [`primitives.md`](primitives.md).
 
-The library never calls an LLM. It is the deterministic layer an agent reasons over; the planning happens in the agent's harness.
+## What it deliberately leaves out
+
+OpenSchedule stores nothing: no database, no history, no config files. The agent remembers the conversation, and the calendar holds the plan. It also never calls a language model. The agent decides what to schedule, and OpenSchedule checks that the result actually works.
