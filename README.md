@@ -6,32 +6,22 @@ Deterministic scheduling primitives for AI agents, served over MCP, REST, and a 
 [![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Your agent already reads your calendar and talks to you. OpenSchedule does
-the part it shouldn't improvise: finding free time, checking that the work
-fits, ranking where each block goes, and validating the finished plan
-against your rules. Every function is pure, with no model calls, I/O, or
-clock reads, so the same inputs always give the same answer.
+Your agent already reads your calendar and talks to you. OpenSchedule does the part you don't want to waste time and tokens correcting a model on: checking that the work fits, ranking where each block goes, and validating the finished plan against your rules. Every function is deterministic, with no model calls, I/O, or clock reads.
 
 ## How an agent uses it
 
-You text an assistant like [Poke](https://poke.com): *"Next three days:
-finish the review slides, rehearse once they're done, file taxes by
-Thursday, gym twice."*
+You text an assistant like [Poke](https://poke.com): *"Over the next three days I need to finish the review slides, rehearse once they're done, file taxes by Thursday, work out twice."*
 
 ```
-calendar.list_events(...)                         busy windows
-openschedule.plan_schedule(tasks, busy, now, ...) complete plan, calendar changes, what didn't fit
-calendar.create_event(...)                        per added block
+calendar.list_events(...)                          # to find your busy windows
+openschedule.plan_schedule(tasks, busy, now, ...)  # gets a complete plan, calendar changes, what didn't fit
+calendar.create_event(...)                         # per added block
 ```
 
-Changes later in the week are the same call: pass the agent's earlier
-blocks as `movable_blocks`, and only the blocks that no longer fit move.
+Change of plans? Use the same call: pass the agent's earlier blocks as `movable_blocks`, and only the blocks that no longer fit move.
 
-The agent supplies judgment and conversation. OpenSchedule guarantees that
-rehearsal never lands before the slides, nothing overlaps a meeting, and
-blocks respect the chosen doctrine's sizes, breaks, and waking hours.
-Issues come back as typed variants with a `code` to switch on and a
-`suggested_fix` to show the user.
+The agent supplies judgment and conversation. OpenSchedule guarantees that rehearsal never lands before the slides, nothing overlaps a meeting, and blocks respect the chosen doctrine's sizes, breaks, and waking hours, so you don't end up scheduling three back-to-back lunches in one day.
+Issues come back as typed variants with a `code` to switch on and a `suggested_fix` to show the user.
 
 ## Primitives
 
@@ -54,15 +44,11 @@ Signatures and issue codes: [`docs/primitives.md`](docs/primitives.md).
 
 ## Doctrines
 
-`default`, `pomodoro`, `ultradian`, `deep_work`, and `buffered` set block
-sizes, breaks, buffers, and weekend rules. See
-[`docs/doctrines.md`](docs/doctrines.md).
+`default`, `pomodoro`, `ultradian`, `deep_work`, and `buffered` set block sizes, breaks, buffers, and weekend rules. See [`docs/doctrines.md`](docs/doctrines.md).
 
 ## Connect
 
-**Poke or any remote MCP client.** Deploy to Vercel's free tier, set
-`OPENSCHEDULE_API_KEY`, and add `https://<project>.vercel.app/mcp` with
-that key as a bearer token.
+**Poke or any remote MCP client.** Deploy to Vercel's free tier, set `OPENSCHEDULE_API_KEY`, and add `https://<project>.vercel.app/mcp` with that key as a bearer token.
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FTarekFakhri%2FOpenSchedule&env=OPENSCHEDULE_API_KEY&envDescription=Bearer%20token%20that%20MCP%20clients%20must%20send)
 
@@ -73,8 +59,7 @@ claude mcp add openschedule -- \
     uvx --from "openschedule[mcp] @ git+https://github.com/TarekFakhri/OpenSchedule" openschedule-mcp
 ```
 
-Tunnels, REST, the CLI, and library installs are covered in
-[`docs/transports.md`](docs/transports.md).
+Tunnels, REST, the CLI, and library installs are covered in [`docs/transports.md`](docs/transports.md).
 
 ## Example
 
@@ -111,8 +96,7 @@ print("valid:", result.validation.valid, "unplaced:", result.unplaced)
 
 ## Design
 
-All logic lives in a pure `core` package of frozen pydantic models and
-functions; the MCP, REST, and CLI transports are thin wrappers over it.
+All logic lives in a pure `core` package of frozen pydantic models and functions; the MCP, REST, and CLI transports are thin wrappers over it.
 See [`docs/architecture.md`](docs/architecture.md).
 
 ## Development
