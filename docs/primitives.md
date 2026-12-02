@@ -1,35 +1,20 @@
 # Primitives
 
-Every primitive is a pure function in `openschedule.core`. They are also
-exposed over MCP, REST, and CLI. The signatures below are the Python
-form; the wire shapes are the same with field names matching exactly.
+Every primitive is a pure function in `openschedule.core`. They are also exposed over MCP, REST, and CLI. The signatures below are the Python form; the wire shapes are the same with field names matching exactly.
 
-Switch on the `code` field of every issue and infeasibility reason.
-Never parse strings.
+Switch on the `code` field of every issue and infeasibility reason. Never parse strings.
 
 ---
 
 ## `plan_schedule(tasks, busy, range, timezone, doctrine="default", overrides=None, fixed_blocks=(), movable_blocks=(), now=None) -> ScheduleResult`
 
-Place every task and return `{policy, plan, changes, unplaced,
-feasibility, validation}`. Tasks go in dependency order, earliest deadline
-first, then by priority; each block takes the best `suggest_placements`
-slot, with ties going to the lightest day. Repeated tasks spread across
-days when there is room; set `separate_days` on a task whose sessions
-must never share a day.
+Place every task and return `{policy, plan, changes, unplaced, feasibility, validation}`. Tasks go in dependency order, earliest deadline first, then by priority; each block takes the best `suggest_placements` slot, with ties going to the lightest day. Repeated tasks spread across days when there is room; set `separate_days` on a task whose sessions must never share a day.
 
-Describe the calendar as it is: `busy` for other commitments,
-`fixed_blocks` for task blocks that must stay, and `movable_blocks` for an
-earlier plan's blocks. A movable block stays put while it still fits and
-is still needed; otherwise it is removed and its time placed again. Nothing
-new starts before `now`, and blocks already under way are kept. The same
-call plans a fresh week or fixes tonight.
+Describe the calendar as it is: `busy` for other commitments, `fixed_blocks` for task blocks that must stay, and `movable_blocks` for an earlier plan's blocks. A movable block stays put while it still fits and is still needed; otherwise it is removed and its time placed again. Nothing new starts before `now`, and blocks already under way are kept. The same call plans a fresh week or fixes tonight.
 
-`changes` says what to do to the calendar: `kept` and `removed` list
-movable block ids, `added` holds the new blocks.
+`changes` says what to do to the calendar: `kept` and `removed` list movable block ids, `added` holds the new blocks.
 
-`UnplacedTask` carries `task_id`, `scheduled_minutes`,
-`requested_minutes`, a `suggested_fix`, and a `reason`:
+`UnplacedTask` carries `task_id`, `scheduled_minutes`, `requested_minutes`, a `suggested_fix`, and a `reason`:
 
 | reason | when |
 |---|---|
@@ -58,8 +43,7 @@ for summary in core.list_doctrines():
 Return the full Doctrine record for a name.
 
 **Inputs:**
-- `name: DoctrineName`: one of `default`, `pomodoro`, `ultradian`,
-  `deep_work`, `buffered`.
+- `name: DoctrineName`: one of `default`, `pomodoro`, `ultradian`, `deep_work`, `buffered`.
 
 **Raises:** `UnknownDoctrineError` if the name is unknown.
 
@@ -67,11 +51,7 @@ Return the full Doctrine record for a name.
 
 ## `derive_weekly_targets(tasks) -> tuple[WeeklyTarget, ...]`
 
-Aggregate per-task minute requests into per-category weekly targets. A
-task contributes when it has either `desired_total_minutes` or both
-`desired_occurrences` and `estimated_minutes`. Tasks without a
-`category` produce no target. **Use this only when you want the agent
-to commit to category-level minute targets**; see `derive_policy`.
+Aggregate per-task minute requests into per-category weekly targets. A task contributes when it has either `desired_total_minutes` or both `desired_occurrences` and `estimated_minutes`. Tasks without a `category` produce no target. **Use this only when you want the agent to commit to category-level minute targets**; see `derive_policy`.
 
 ---
 
@@ -80,26 +60,20 @@ to commit to category-level minute targets**; see `derive_policy`.
 Project a doctrine plus optional sparse overrides into a Policy.
 
 - Scalars on `overrides` replace the doctrine value.
-- `session_hints` and `weekly_targets` replace wholesale with no element-level
-  deep merge.
-- `weekly_targets` are NOT auto-derived. Pass them in via `overrides` if
-  you've called `derive_weekly_targets` separately.
+- `session_hints` and `weekly_targets` replace wholesale with no element-level deep merge.
+- `weekly_targets` are NOT auto-derived. Pass them in via `overrides` if you've called `derive_weekly_targets` separately.
 
 ---
 
 ## `apply_session_hints(tasks, doctrine="default") -> tuple[Task, ...]`
 
-Fill in `min_block_minutes`, `max_block_minutes`, `splittable`,
-`desired_occurrences`, `estimated_minutes`, and `preference` from the
-doctrine when the task didn't set them. Idempotent: calling twice with
-the same doctrine returns the same tasks.
+Fill in `min_block_minutes`, `max_block_minutes`, `splittable`, `desired_occurrences`, `estimated_minutes`, and `preference` from the doctrine when the task didn't set them. Idempotent: calling twice with the same doctrine returns the same tasks.
 
 ---
 
 ## `compute_availability_windows(busy, range, policy) -> tuple[AvailabilityWindow, ...]`
 
-Return free intervals inside `range` that don't overlap any `busy`
-window, within each day's `day_start` to `bedtime`. Each window is annotated:
+Return free intervals inside `range` that don't overlap any `busy` window, within each day's `day_start` to `bedtime`. Each window is annotated:
 
 | field | meaning |
 |---|---|
@@ -117,11 +91,9 @@ window, within each day's `day_start` to `bedtime`. Each window is annotated:
 
 ## `feasibility_report(tasks, availability, policy) -> FeasibilityReport`
 
-Up-front go/no-go report on whether the task list fits in the
-availability under the policy.
+Up-front go/no-go report on whether the task list fits in the availability under the policy.
 
-**Returns:** `{requested_minutes, available_minutes, gap_minutes, feasible,
-per_task: tuple[TaskFeasibility], reasons: tuple[InfeasibilityReason]}`
+**Returns:** `{requested_minutes, available_minutes, gap_minutes, feasible, per_task: tuple[TaskFeasibility], reasons: tuple[InfeasibilityReason]}`
 
 `InfeasibilityReason` variants (discriminated on `code`):
 
@@ -139,23 +111,13 @@ Every variant has a `suggested_fix: str` for the agent to display.
 
 ## `prepare_schedule(tasks, busy, range, timezone, doctrine="default", overrides=None) -> ScheduleContext`
 
-Run `derive_policy`, `apply_session_hints`, `compute_availability_windows`,
-and `feasibility_report` in one call. Returns
-`{policy, tasks, availability, feasibility}`, identical to calling each
-primitive in turn. The usual first call for a remote agent.
+Run `derive_policy`, `apply_session_hints`, `compute_availability_windows`, and `feasibility_report` in one call. Returns `{policy, tasks, availability, feasibility}`, identical to calling each primitive in turn. The usual first call for a remote agent.
 
 ---
 
 ## `suggest_placements(task, availability, policy, current_plan=None, limit=10) -> tuple[RankedSlot, ...]`
 
-Rank candidate slots for the next block of a task, best first. Blocks of
-the task already in `current_plan` count toward its request, so a fully
-placed task gets no slots. Slots are carved around planned blocks, keep
-`min_break_minutes + transition_buffer_minutes` from neighbors, honor the
-task's deadline, `earliest_start`, `latest_end`, prereqs, and maximum
-block size, and stay within the policy's weekend allowance. Each
-`RankedSlot` carries `score` ∈ [0, 1] and the `PlacementReason` codes that
-contributed.
+Rank candidate slots for the next block of a task, best first. Blocks of the task already in `current_plan` count toward its request, so a fully placed task gets no slots. Slots are carved around planned blocks, keep `min_break_minutes + transition_buffer_minutes` from neighbors, honor the task's deadline, `earliest_start`, `latest_end`, prereqs, and maximum block size, and stay within the policy's weekend allowance. Each `RankedSlot` carries `score` ∈ [0, 1] and the `PlacementReason` codes that contributed.
 
 `PlacementReason` codes:
 
@@ -164,30 +126,21 @@ contributed.
 - `before_deadline`, `low_fragmentation`
 - `deprioritized_due_to_misfit` (negative weight)
 
-`window_id` correlates each slot back to the source `AvailabilityWindow`,
-so the agent can explain or override the ranking with confidence.
+`window_id` correlates each slot back to the source `AvailabilityWindow`, so the agent can explain or override the ranking with confidence.
 
-If `task.depends_on` is set and `current_plan` already contains blocks for
-those prereqs, suggest_placements filters out slots that would start
-before the latest prereq block ends. If a prereq has no block in the
-current plan, suggest_placements doesn't filter on it; `validate_plan`
-will catch the missing prereq later.
+If `task.depends_on` is set and `current_plan` already contains blocks for those prereqs, suggest_placements filters out slots that would start before the latest prereq block ends. If a prereq has no block in the current plan, suggest_placements doesn't filter on it; `validate_plan` will catch the missing prereq later.
 
 ---
 
 ## `check_block(candidate, current_plan, busy, policy, tasks=(), availability=()) -> CheckResult`
 
-Pre-flight check for a single candidate. Runs the same validators as
-`validate_plan` but scoped to issues that mention the candidate. When
-`tasks` and `availability` are supplied and the check fails,
-`suggested_alternatives` populates from `suggest_placements`.
+Pre-flight check for a single candidate. Runs the same validators as `validate_plan` but scoped to issues that mention the candidate. When `tasks` and `availability` are supplied and the check fails, `suggested_alternatives` populates from `suggest_placements`.
 
 ---
 
 ## `validate_plan(plan, busy, policy, tasks) -> ValidationResult`
 
-Full-plan validation. **Never raises**; every constraint surfaces as a
-structured `ValidationIssue`.
+Full-plan validation. **Never raises**; every constraint surfaces as a structured `ValidationIssue`.
 
 `ValidationIssue` codes (discriminated on `code`):
 
@@ -207,14 +160,10 @@ structured `ValidationIssue`.
 | `prereq_violation` | error | a block starts before a prereq task's last block ends, or a prereq has no scheduled block |
 | `same_day` | error | two sessions of a `separate_days` task share a day |
 
-`ValidationResult.valid` is true iff no issue has severity `error`.
-`coverage` is one `TaskCoverage` per task (`scheduled_minutes`,
-`requested_minutes`, `fully_covered`).
+`ValidationResult.valid` is true iff no issue has severity `error`. `coverage` is one `TaskCoverage` per task (`scheduled_minutes`, `requested_minutes`, `fully_covered`).
 
 ---
 
 ## `describe_policy(policy) -> PolicySummary`
 
-Structured human-readable summary of a Policy. Use it to quote the policy
-back to the user, log it next to a plan, or pretty-print it via the CLI's
-`--rich` flag.
+Structured human-readable summary of a Policy. Use it to quote the policy back to the user, log it next to a plan, or pretty-print it via the CLI's `--rich` flag.

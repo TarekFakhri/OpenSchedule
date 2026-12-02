@@ -20,8 +20,7 @@ calendar.create_event(...)                         # per added block
 
 Change of plans? Use the same call: pass the agent's earlier blocks as `movable_blocks`, and only the blocks that no longer fit move.
 
-The agent supplies judgment and conversation. OpenSchedule guarantees that rehearsal never lands before the slides, nothing overlaps a meeting, and blocks respect the chosen doctrine's sizes, breaks, and waking hours, so you don't end up scheduling three back-to-back lunches in one day.
-Issues come back as typed variants with a `code` to switch on and a `suggested_fix` to show the user.
+The agent supplies judgment and conversation. OpenSchedule guarantees that rehearsal never lands before the slides, nothing overlaps a meeting, and blocks respect the chosen doctrine's sizes, breaks, and waking hours, so you don't end up scheduling three back-to-back lunches in one day. Issues come back as typed variants with a `code` to switch on and a `suggested_fix` to show the user.
 
 ## Primitives
 
@@ -96,8 +95,7 @@ print("valid:", result.validation.valid, "unplaced:", result.unplaced)
 
 ## Design
 
-All logic lives in a pure `core` package of frozen pydantic models and functions; the MCP, REST, and CLI transports are thin wrappers over it.
-See [`docs/architecture.md`](docs/architecture.md).
+All logic lives in a pure `core` package of frozen pydantic models and functions; the MCP, REST, and CLI transports are thin wrappers over it. See [`docs/architecture.md`](docs/architecture.md).
 
 ## Development
 

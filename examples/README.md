@@ -1,7 +1,6 @@
 # Examples
 
-A sample week: tasks, calendar busy windows, and policy overrides. Run
-from a checkout with `uv` and `jq` installed.
+A sample week: tasks, calendar busy windows, and policy overrides. Run from a checkout with `uv` and `jq` installed.
 
 ## Discover doctrines
 
