@@ -148,3 +148,34 @@ def test_feasibility_agrees_with_placement_on_weekends() -> None:
     result = plan_schedule([task], [], WEEK, "America/New_York", doctrine="deep_work")
     assert not result.feasibility.feasible
     assert [u.task_id for u in result.unplaced] == ["t"]
+
+
+EVENING = TimeRange(start=_at(2026, 5, 25, 18), end=_at(2026, 5, 25, 20, 30))
+ERRANDS = (
+    Task(id="clean", title="Clean", estimated_minutes=60),
+    Task(id="doc", title="Doc", estimated_minutes=30),
+    Task(id="shave", title="Shave", estimated_minutes=10),
+    Task(id="shower", title="Shower", estimated_minutes=10, depends_on=("shave",)),
+)
+
+
+def test_breaks_between_blocks_count_against_the_time_available() -> None:
+    policy = derive_policy(
+        timezone="America/New_York", overrides=PolicyOverrides(transition_buffer_minutes=5)
+    )
+    report = feasibility_report(ERRANDS, compute_availability_windows([], EVENING, policy), policy)
+    assert (report.requested_minutes, report.break_minutes, report.available_minutes) == (
+        110,
+        45,
+        150,
+    )
+    assert not report.feasible
+    [reason] = report.reasons
+    assert reason.code == "insufficient_total_time"
+    assert reason.break_minutes == 45
+
+
+def test_blocks_in_separate_windows_need_no_breaks() -> None:
+    tasks = tuple(Task(id=f"t{i}", title="x", estimated_minutes=60) for i in range(3))
+    report = feasibility_report(tasks, compute_availability_windows([], WEEK, POLICY), POLICY)
+    assert report.break_minutes == 0

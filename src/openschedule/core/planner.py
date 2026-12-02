@@ -226,7 +226,9 @@ class _Placement:
         if next_block_minutes(task, self.blocks) is not None:
             original = self.original[task.id]
             self.unplaced.append(
-                _unplaced(original, self.blocks, "no_slot", _no_slot_fix(original, self.blocks))
+                _unplaced(
+                    original, self.blocks, "no_slot", _no_slot_fix(original, self.blocks, self.gap)
+                )
             )
 
     def _before_dependents(self, task: Task) -> Task:
@@ -347,10 +349,11 @@ def _next_id(task_id: str, blocks: Sequence[ScheduleBlock], reserved: set[str]) 
     return f"{task_id}-{n}"
 
 
-def _no_slot_fix(task: Task, blocks: Sequence[ScheduleBlock]) -> str:
+def _no_slot_fix(task: Task, blocks: Sequence[ScheduleBlock], gap: timedelta) -> str:
     missing = requested_minutes(task) - scheduled_minutes(task, blocks)
     deadline = f" before {task.deadline.isoformat()}" if task.deadline else ""
-    return f"Free up {missing}m{deadline}, shorten the task, or relax its constraints."
+    breaks = f" plus the {gap // timedelta(minutes=1)}m break between blocks" if gap else ""
+    return f"Free up {missing}m{deadline}{breaks}, shorten the task, or relax its constraints."
 
 
 def _unplaced(

@@ -330,3 +330,19 @@ def test_validate_plan_agrees_with_plan_schedule() -> None:
         Plan(range=WEEK, blocks=result.changes.added), TASKS, BUSY, TZ, doctrine="buffered"
     )
     assert validation == result.validation
+
+
+def test_no_slot_fix_counts_the_break_the_block_needs() -> None:
+    evening = TimeRange(start=_at(7, 18), end=_at(7, 20, 30))
+    tasks = (
+        Task(id="clean", title="Clean", estimated_minutes=60),
+        Task(id="doc", title="Doc", estimated_minutes=30),
+        Task(id="shave", title="Shave", estimated_minutes=10),
+        Task(id="shower", title="Shower", estimated_minutes=10, depends_on=("shave",)),
+    )
+    overrides = PolicyOverrides(transition_buffer_minutes=5)
+    result = core.plan_schedule(tasks, (), evening, TZ, overrides=overrides)
+    [unplaced] = result.unplaced
+    assert unplaced.task_id == "shower"
+    assert "plus the 15m break between blocks" in unplaced.suggested_fix
+    assert not result.feasibility.feasible

@@ -119,11 +119,13 @@ Up-front go/no-go report on whether the task list fits in the availability under
 
 **Returns:** `{requested_minutes, available_minutes, gap_minutes, feasible, per_task: tuple[TaskFeasibility], reasons: tuple[InfeasibilityReason]}`
 
+`break_minutes` is the least break time any plan needs between blocks: a window holding several blocks needs `min_break_minutes + transition_buffer_minutes` between each pair. `gap_minutes` is `requested_minutes + break_minutes - available_minutes`, negative when there is room to spare.
+
 `InfeasibilityReason` variants (discriminated on `code`):
 
 | code | when |
 |---|---|
-| `insufficient_total_time` | total requested exceeds total available |
+| `insufficient_total_time` | requested minutes plus the breaks between blocks exceed the time available |
 | `task_cannot_fit` | a specific task can't fit anywhere |
 | `deadline_unreachable` | no eligible window ends before the deadline |
 | `min_block_never_fits` | the largest window is shorter than the task's min_block |

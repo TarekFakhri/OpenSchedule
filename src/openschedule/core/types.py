@@ -86,6 +86,12 @@ def _require_waking_day(day_start: str, bedtime: str) -> None:
 
 ClockTime = Annotated[str, AfterValidator(_clock_time)]
 
+_BREAK = "Minimum minutes between consecutive blocks."
+_BUFFER = (
+    "Extra minutes added on top of min_break_minutes, so consecutive blocks sit "
+    "min_break_minutes + transition_buffer_minutes apart."
+)
+
 
 # ---------------------------------------------------------------------------
 # Calendar types
@@ -272,9 +278,9 @@ class Doctrine(_Frozen):
     default_min_block_minutes: int = Field(gt=0)
     default_max_block_minutes: int = Field(gt=0)
     default_preferred_block_minutes: int = Field(gt=0)
-    min_break_minutes: int = Field(ge=0)
+    min_break_minutes: int = Field(ge=0, description=_BREAK)
     max_consecutive_focus_minutes: int = Field(gt=0)
-    transition_buffer_minutes: int = Field(ge=0)
+    transition_buffer_minutes: int = Field(ge=0, description=_BUFFER)
     weekend_work_allowed: bool = True
     max_weekend_minutes_per_day: int | None = None
     day_start: ClockTime = "08:00"
@@ -320,9 +326,9 @@ class PolicyOverrides(_Frozen):
 
     day_start: ClockTime | None = None
     bedtime: ClockTime | None = None
-    min_break_minutes: int | None = Field(default=None, ge=0)
+    min_break_minutes: int | None = Field(default=None, ge=0, description=_BREAK)
     max_consecutive_focus_minutes: int | None = Field(default=None, gt=0)
-    transition_buffer_minutes: int | None = Field(default=None, ge=0)
+    transition_buffer_minutes: int | None = Field(default=None, ge=0, description=_BUFFER)
     weekend_work_allowed: bool | None = None
     max_weekend_minutes_per_day: int | None = None
     unavailable: tuple[UnavailableHours, ...] | None = None
@@ -342,9 +348,9 @@ class Policy(_Frozen):
     doctrine: DoctrineName
     day_start: ClockTime
     bedtime: ClockTime
-    min_break_minutes: int = Field(ge=0)
+    min_break_minutes: int = Field(ge=0, description=_BREAK)
     max_consecutive_focus_minutes: int = Field(gt=0)
-    transition_buffer_minutes: int = Field(ge=0)
+    transition_buffer_minutes: int = Field(ge=0, description=_BUFFER)
     weekend_work_allowed: bool
     max_weekend_minutes_per_day: int | None
     unavailable: tuple[UnavailableHours, ...] = ()
@@ -446,6 +452,7 @@ class RankedSlot(_Frozen):
 class InsufficientTotalTime(_Frozen):
     code: Literal["insufficient_total_time"] = "insufficient_total_time"
     requested_minutes: int = Field(ge=0)
+    break_minutes: int = Field(ge=0)
     available_minutes: int = Field(ge=0)
     suggested_fix: str
 
@@ -656,8 +663,9 @@ class FeasibilityReport(_Frozen):
     available time."""
 
     requested_minutes: int = Field(ge=0)
+    break_minutes: int = Field(ge=0)
     available_minutes: int = Field(ge=0)
-    gap_minutes: int  # negative if surplus
+    gap_minutes: int  # requested + break - available; negative if there's room to spare
     feasible: bool
     per_task: tuple[TaskFeasibility, ...] = ()
     reasons: tuple[InfeasibilityReason, ...] = ()

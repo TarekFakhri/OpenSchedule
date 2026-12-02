@@ -3,6 +3,7 @@ available time."""
 
 from __future__ import annotations
 
+import math
 from datetime import timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
@@ -37,11 +38,13 @@ def feasibility_report(
 ) -> FeasibilityReport:
     """Return a structured report on whether the given tasks can fit
     into the given availability under the given policy. Weekend time counts
-    only as far as the policy allows weekend work."""
+    only as far as the policy allows weekend work, and the breaks between
+    blocks count as time the tasks need."""
     availability = _within_weekend_rules(availability, policy)
     requested_total = sum(requested_minutes(task) for task in tasks)
     available_total = sum(window.duration_minutes for window in availability)
-    gap = requested_total - available_total
+    break_total = _break_minutes(tasks, availability, policy)
+    gap = requested_total + break_total - available_total
 
     per_task = tuple(_assess_task(task, availability) for task in tasks)
     reasons = _collect_reasons(
@@ -51,6 +54,7 @@ def feasibility_report(
         per_task=per_task,
         requested_total=requested_total,
         available_total=available_total,
+        break_total=break_total,
         gap=gap,
     )
 
@@ -58,6 +62,7 @@ def feasibility_report(
 
     return FeasibilityReport(
         requested_minutes=requested_total,
+        break_minutes=break_total,
         available_minutes=available_total,
         gap_minutes=gap,
         feasible=feasible,
@@ -95,6 +100,28 @@ def _within_weekend_rules(
             end = window.start + timedelta(minutes=minutes)
             usable.append(window.model_copy(update={"end": end, "duration_minutes": minutes}))
     return usable
+
+
+def _break_minutes(
+    tasks: Sequence[Task], availability: Sequence[AvailabilityWindow], policy: Policy
+) -> int:
+    """The least break time any plan needs: a window holding k blocks needs
+    k - 1 breaks, so the fewest blocks the tasks allow, spread one per
+    window, still leave this many breaks."""
+    blocks = sum(_fewest_blocks(task) for task in tasks)
+    breaks = max(0, blocks - len(availability))
+    return breaks * (policy.min_break_minutes + policy.transition_buffer_minutes)
+
+
+def _fewest_blocks(task: Task) -> int:
+    requested = requested_minutes(task)
+    if requested == 0:
+        return 0
+    if task.desired_occurrences is not None:
+        return task.desired_occurrences
+    if task.splittable and task.max_block_minutes is not None:
+        return math.ceil(requested / task.max_block_minutes)
+    return 1
 
 
 def _min_block_for(task: Task) -> int:
@@ -139,6 +166,7 @@ def _collect_reasons(
     per_task: Sequence[TaskFeasibility],
     requested_total: int,
     available_total: int,
+    break_total: int,
     gap: int,
 ) -> tuple[InfeasibilityReason, ...]:
     reasons: list[InfeasibilityReason] = []
@@ -147,6 +175,7 @@ def _collect_reasons(
         reasons.append(
             InsufficientTotalTime(
                 requested_minutes=requested_total,
+                break_minutes=break_total,
                 available_minutes=available_total,
                 suggested_fix=(
                     f"Reduce scope by ~{gap} minutes, drop a task, or expand the planning range."

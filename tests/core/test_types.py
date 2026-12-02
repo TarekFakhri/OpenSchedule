@@ -14,6 +14,7 @@ from openschedule.core.types import (
     OverlapIssue,
     Plan,
     Policy,
+    PolicyOverrides,
     ScheduleBlock,
     SessionHint,
     Task,
@@ -266,3 +267,8 @@ def test_unavailable_hours_may_run_to_midnight() -> None:
 def test_unavailable_hours_need_at_least_one_day() -> None:
     with pytest.raises(ValidationError):
         UnavailableHours(days=(), start="09:00", end="17:00")
+
+
+def test_break_fields_explain_how_they_combine() -> None:
+    properties = PolicyOverrides.model_json_schema()["properties"]
+    assert "on top of min_break_minutes" in properties["transition_buffer_minutes"]["description"]
