@@ -106,16 +106,13 @@ def plan_schedule(
     if best is not None:
         placed, plan, validation = best
 
-    previous = {b.id for b in movable_blocks}
-    kept = {b.id for b in plan.blocks} & previous
+    plan, changes = _diff(plan, movable_blocks, fixed_blocks)
+    if changes.moved:
+        validation = validate_plan(plan, busy, context.policy, context.tasks)
     return ScheduleResult(
         policy=context.policy,
         plan=plan,
-        changes=ScheduleChanges(
-            kept=tuple(sorted(kept)),
-            removed=tuple(sorted(previous - kept)),
-            added=tuple(b for b in plan.blocks if b.id not in previous and b not in fixed_blocks),
-        ),
+        changes=changes,
         unplaced=tuple(placed.unplaced),
         feasibility=context.feasibility,
         validation=validation,
@@ -257,6 +254,36 @@ class _Placement:
             and not (issue.code == "prereq_violation" and issue.reason == "prereq_unscheduled")
             for issue in check.issues
         )
+
+
+def _diff(
+    plan: Plan, movable: Sequence[ScheduleBlock], fixed: Sequence[ScheduleBlock]
+) -> tuple[Plan, ScheduleChanges]:
+    """Compare ``plan`` with the earlier blocks. A task's new block takes over
+    the id of a block the task lost, so the calendar can move that event
+    instead of deleting it and creating another."""
+    earlier = {b.id for b in movable}
+    lost = sorted((b for b in movable if b.id not in {p.id for p in plan.blocks}), key=_when)
+    renamed: dict[str, ScheduleBlock] = {}
+    for block in plan.blocks:
+        if block.id in earlier or block in fixed:
+            continue
+        old = next((b for b in lost if b.task_id is not None and b.task_id == block.task_id), None)
+        if old is not None:
+            lost.remove(old)
+            renamed[block.id] = block.model_copy(update={"id": old.id})
+    blocks = tuple(renamed.get(b.id, b) for b in plan.blocks)
+    unmoved = {b.id for b in blocks if b.id in earlier and b in movable}
+    return plan.model_copy(update={"blocks": blocks}), ScheduleChanges(
+        kept=tuple(sorted(unmoved)),
+        moved=tuple(b for b in blocks if b.id in earlier and b.id not in unmoved),
+        removed=tuple(sorted(b.id for b in lost)),
+        added=tuple(b for b in blocks if b.id not in earlier and b not in fixed),
+    )
+
+
+def _when(block: ScheduleBlock) -> tuple[datetime, str]:
+    return (block.start, block.id)
 
 
 def _due_by(task: Task, deadline: datetime | None) -> Task:

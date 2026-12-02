@@ -297,4 +297,4 @@ def test_plan_schedule_replans_from_now(client: TestClient) -> None:
         "movable_blocks": [earlier.model_dump(mode="json")],
     }
     resp = client.post("/v1/plan_schedule", json=payload)
-    assert resp.json()["changes"] == {"kept": ["t1-1"], "removed": [], "added": []}
+    assert resp.json()["changes"] == {"kept": ["t1-1"], "moved": [], "removed": [], "added": []}

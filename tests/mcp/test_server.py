@@ -90,7 +90,7 @@ async def test_plan_schedule_replans_from_now(server: MCPServer[None]) -> None:
         "movable_blocks": [earlier.model_dump(mode="json")],
     }
     via_mcp = await _call(server, "plan_schedule", args)
-    assert via_mcp["changes"] == {"kept": ["t1-1"], "removed": [], "added": []}
+    assert via_mcp["changes"] == {"kept": ["t1-1"], "moved": [], "removed": [], "added": []}
 
 
 async def test_plan_schedule_matches_core(server: MCPServer[None]) -> None:

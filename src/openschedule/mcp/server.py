@@ -36,7 +36,8 @@ INSTRUCTIONS = "\n".join(
         "movable_blocks and blocks that must stay as fixed_blocks.",
         "2. To fit something new into an existing plan, call plan_schedule again with the plan "
         "as movable_blocks. Blocks that still fit are kept, so only what has to move moves.",
-        "3. Apply the result to the calendar: delete changes.removed, create changes.added.",
+        "3. Apply the result to the calendar: create changes.added, update each changes.moved "
+        "event to its new times, delete changes.removed.",
         "4. When not everything fits, lower-priority tasks are left out first. Relay each "
         "unplaced task's suggested_fix and let the user decide.",
         "5. validate_plan checks a plan edited by hand, using the policy plan_schedule returned.",

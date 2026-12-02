@@ -10,9 +10,9 @@ Switch on the `code` field of every issue and infeasibility reason. Never parse 
 
 Place every task and return `{policy, plan, changes, unplaced, feasibility, validation}`. Tasks go in dependency order, earliest deadline first, then by priority; each block takes the best `suggest_placements` slot, with ties going to the lightest day. Repeated tasks spread across days when there is room; set `separate_days` on a task whose sessions must never share a day.
 
-Describe the calendar as it is: `busy` for other commitments, `fixed_blocks` for task blocks that must stay, and `movable_blocks` for an earlier plan's blocks. A movable block stays put while it still fits and is still needed; otherwise it is removed and its time placed again. Nothing new starts before `now`, and blocks already under way are kept. The same call plans a fresh week or fixes tonight.
+Describe the calendar as it is: `busy` for other commitments, `fixed_blocks` for task blocks that must stay, and `movable_blocks` for an earlier plan's blocks. A movable block stays put while it still fits and is still needed; otherwise its time is placed again. Nothing new starts before `now`, and blocks already under way are kept. The same call plans a fresh week or fixes tonight.
 
-`changes` says what to do to the calendar: `kept` and `removed` list movable block ids, `added` holds the new blocks.
+`changes` says what to do to the calendar: create `added`, update each `moved` block's event to its new times, delete the `removed` ids, and leave the `kept` ids alone. A moved block keeps the id it had, so the calendar event it maps to keeps its identity.
 
 `UnplacedTask` carries `task_id`, `scheduled_minutes`, `requested_minutes`, a `suggested_fix`, and a `reason`:
 

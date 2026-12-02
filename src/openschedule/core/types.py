@@ -721,9 +721,12 @@ class UnplacedTask(_Frozen):
 
 
 class ScheduleChanges(_Frozen):
-    """What to do to the calendar: delete ``removed``, create ``added``."""
+    """What to do to the calendar: create ``added``, update ``moved`` in place
+    to its new times, delete ``removed``, and leave ``kept`` alone. A moved
+    block keeps the id it had."""
 
     kept: tuple[str, ...] = ()
+    moved: tuple[ScheduleBlock, ...] = ()
     removed: tuple[str, ...] = ()
     added: tuple[ScheduleBlock, ...] = ()
 

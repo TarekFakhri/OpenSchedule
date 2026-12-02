@@ -169,10 +169,12 @@ def test_new_meeting_moves_only_the_block_it_hits() -> None:
     target = next(b for b in earlier if b.start > WED_NOON)
     meeting = BusyWindow(start=target.start, end=target.end, title="Escalation")
     result = _replan(busy=(*BUSY, meeting), movable=earlier)
-    assert result.changes.removed == (target.id,)
-    [replacement] = result.changes.added
-    assert replacement.task_id == target.task_id
-    assert replacement.duration_minutes == target.duration_minutes
+    assert (result.changes.removed, result.changes.added) == ((), ())
+    [moved] = result.changes.moved
+    assert moved.id == target.id
+    assert moved.start != target.start
+    assert moved.duration_minutes == target.duration_minutes
+    assert set(result.changes.kept) == {b.id for b in earlier} - {target.id}
     assert result.validation.valid
 
 
@@ -196,10 +198,22 @@ def test_dropped_task_loses_its_future_blocks() -> None:
 
 def test_new_block_ids_never_reuse_earlier_ones() -> None:
     earlier = _earlier_plan()
-    target = next(b for b in earlier if b.start > WED_NOON)
-    meeting = BusyWindow(start=target.start, end=target.end, title="Escalation")
-    result = _replan(busy=(*BUSY, meeting), movable=earlier)
+    longer = tuple(
+        t.model_copy(update={"estimated_minutes": 300}) if t.id == "slides" else t for t in TASKS
+    )
+    result = _replan(tasks=longer, movable=earlier)
+    assert result.changes.added
     assert not {b.id for b in result.changes.added} & {b.id for b in earlier}
+
+
+def test_shrinking_a_task_removes_blocks_rather_than_moving_them() -> None:
+    earlier = _earlier_plan()
+    shorter = tuple(
+        t.model_copy(update={"estimated_minutes": 60}) if t.id == "slides" else t for t in TASKS
+    )
+    result = _replan(tasks=shorter, movable=earlier)
+    assert result.changes.moved == ()
+    assert result.changes.removed
 
 
 def test_now_must_fall_inside_the_range() -> None:
@@ -280,7 +294,7 @@ def test_dependent_stays_put_when_its_prerequisite_is_displaced() -> None:
     result = core.plan_schedule(
         (report, send), (meeting,), WEEK, TZ, movable_blocks=earlier, now=WED_NOON
     )
-    assert result.changes.removed == ("r",)
+    assert [b.id for b in result.changes.moved] == ["r"]
     assert "s" in result.changes.kept
 
 
