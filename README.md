@@ -88,7 +88,7 @@ result = core.plan_schedule(
     doctrine="ultradian",
 )
 
-for block in result.plan.blocks:
+for block in result.changes.added:
     print(f"{block.start:%a %H:%M}-{block.end:%H:%M}  {block.title}")
 print("valid:", result.validation.valid, "unplaced:", result.unplaced)
 ```

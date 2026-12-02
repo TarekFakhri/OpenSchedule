@@ -8,7 +8,7 @@ Switch on the `code` field of every issue and infeasibility reason. Never parse 
 
 ## `plan_schedule(tasks, busy, range, timezone, doctrine="default", overrides=None, fixed_blocks=(), movable_blocks=(), now=None) -> ScheduleResult`
 
-Place every task and return `{policy, plan, changes, unplaced, feasibility, validation}`. Tasks go in dependency order, earliest deadline first, then by priority; each block takes the best `suggest_placements` slot, with ties going to the lightest day. Repeated tasks spread across days when there is room; set `separate_days` on a task whose sessions must never share a day.
+Place every task and return `{changes, unplaced, feasibility, validation}`. Tasks go in dependency order, earliest deadline first, then by priority; each block takes the best `suggest_placements` slot, with ties going to the lightest day. Repeated tasks spread across days when there is room; set `separate_days` on a task whose sessions must never share a day.
 
 Describe the calendar as it is: `busy` for other commitments, `fixed_blocks` for task blocks that must stay, and `movable_blocks` for an earlier plan's blocks. A movable block stays put while it still fits and is still needed; otherwise its time is placed again. Nothing new starts before `now`, and blocks already under way are kept. The same call plans a fresh week or fixes tonight.
 

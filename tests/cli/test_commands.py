@@ -145,7 +145,7 @@ def test_plan_schedule() -> None:
     assert result.exit_code == 0
     body = json.loads(result.stdout)
     assert body["validation"]["valid"] is True
-    assert [b["task_id"] for b in body["plan"]["blocks"]] == ["t1"]
+    assert [b["task_id"] for b in body["changes"]["added"]] == ["t1"]
 
 
 def test_prepare_schedule() -> None:

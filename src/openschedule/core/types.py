@@ -732,10 +732,9 @@ class ScheduleChanges(_Frozen):
 
 
 class ScheduleResult(_Frozen):
-    """A complete plan from ``plan_schedule``, with what didn't fit."""
+    """What ``plan_schedule`` decided: the calendar changes, what didn't fit,
+    and the validation of the plan those changes produce."""
 
-    policy: Policy
-    plan: Plan
     changes: ScheduleChanges
     unplaced: tuple[UnplacedTask, ...] = ()
     feasibility: FeasibilityReport

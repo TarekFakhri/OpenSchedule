@@ -110,8 +110,6 @@ def plan_schedule(
     if changes.moved:
         validation = validate_with_policy(plan, busy, context.policy, context.tasks)
     return ScheduleResult(
-        policy=context.policy,
-        plan=plan,
         changes=changes,
         unplaced=tuple(placed.unplaced),
         feasibility=context.feasibility,

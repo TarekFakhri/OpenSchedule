@@ -26,7 +26,7 @@ The same payload produces a complete plan:
 ```bash
 jq -s add examples/tasks.json examples/busy.json examples/policy_overrides.json \
     | uv run openschedule plan-schedule \
-    | jq '{valid: .validation.valid, unplaced, blocks: [.plan.blocks[] | {title, start, end}]}'
+    | jq '{valid: .validation.valid, unplaced, blocks: [.changes.added[] | {title, start, end}]}'
 ```
 
 ## Same request over REST

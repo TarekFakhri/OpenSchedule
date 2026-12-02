@@ -10,6 +10,7 @@ import pytest
 from openschedule import core
 from openschedule.core.types import (
     BusyWindow,
+    Plan,
     PolicyOverrides,
     ScheduleBlock,
     ScheduleResult,
@@ -70,7 +71,7 @@ def _plan(fixed_blocks: tuple[ScheduleBlock, ...] = ()) -> ScheduleResult:
 
 
 def _blocks(result: ScheduleResult, task_id: str) -> list[ScheduleBlock]:
-    return [b for b in result.plan.blocks if b.task_id == task_id]
+    return [b for b in result.changes.added if b.task_id == task_id]
 
 
 def test_plans_the_whole_week_without_errors_or_warnings() -> None:
@@ -101,13 +102,13 @@ def test_is_deterministic() -> None:
     assert _plan() == _plan()
 
 
-def test_fixed_blocks_are_kept_and_count_toward_their_task() -> None:
+def test_fixed_blocks_count_toward_their_task_and_never_change() -> None:
     done = ScheduleBlock(
         id="slides-done", title="Q4 slides", task_id="slides", start=_at(7, 8), end=_at(7, 11)
     )
     result = _plan(fixed_blocks=(done,))
-    assert done in result.plan.blocks
-    assert sum(b.duration_minutes for b in _blocks(result, "slides")) == 240
+    assert done not in result.changes.added
+    assert sum(b.duration_minutes for b in _blocks(result, "slides")) == 60
 
 
 def test_reports_what_does_not_fit_and_its_dependents() -> None:
@@ -148,7 +149,7 @@ def _replan(
 
 
 def _earlier_plan() -> tuple[ScheduleBlock, ...]:
-    return _plan().plan.blocks
+    return _plan().changes.added
 
 
 def test_nothing_new_starts_before_now() -> None:
@@ -248,8 +249,8 @@ def test_split_tasks_never_leave_a_runt_block() -> None:
         max_block_minutes=90,
     )
     result = core.plan_schedule((report,), (), WEEK, TZ)
-    assert all(45 <= b.duration_minutes <= 90 for b in result.plan.blocks)
-    assert sum(b.duration_minutes for b in result.plan.blocks) == 240
+    assert all(45 <= b.duration_minutes <= 90 for b in result.changes.added)
+    assert sum(b.duration_minutes for b in result.changes.added) == 240
 
 
 def test_prerequisite_moves_earlier_to_make_room_for_its_dependent() -> None:
@@ -305,7 +306,7 @@ def test_plans_around_unavailable_hours() -> None:
     )
     assert result.unplaced == ()
     assert result.validation.valid
-    for block in result.plan.blocks:
+    for block in result.changes.added:
         start, end = block.start.astimezone(NYC), block.end.astimezone(NYC)
         if start.weekday() < 5:
             assert end.hour <= 9 or start.hour >= 17, block
@@ -325,5 +326,7 @@ def test_drops_lower_priority_work_when_both_cannot_fit() -> None:
 
 def test_validate_plan_agrees_with_plan_schedule() -> None:
     result = _plan()
-    validation = core.validate_plan(result.plan, TASKS, BUSY, TZ, doctrine="buffered")
+    validation = core.validate_plan(
+        Plan(range=WEEK, blocks=result.changes.added), TASKS, BUSY, TZ, doctrine="buffered"
+    )
     assert validation == result.validation
