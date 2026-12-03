@@ -41,6 +41,8 @@ Set `OPENSCHEDULE_API_KEY` to require `Authorization: Bearer <key>`. Binding bey
    npx poke@latest mcp add https://<project>.vercel.app/mcp -n OpenSchedule -k <key>
    ```
 
+Each call writes one line to the deployment's logs, such as `plan_schedule doctrine=default tasks=5 busy=4 ... unplaced=0 valid=True ms=41`: counts, issue codes, and timing. Arguments are never logged, so task titles and calendar events stay out of the logs.
+
 ### Typical agent flow
 
 1. Read tasks from the user and the calendar from their calendar MCP.

@@ -8,6 +8,7 @@ layer and the primitive layer.
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
@@ -17,6 +18,7 @@ from mcp.types import CallToolResult
 
 from openschedule import core
 from openschedule.core.types import (
+    BusyWindow,
     Plan,
     ScheduleBlock,
     Task,
@@ -162,3 +164,25 @@ async def test_schema_descriptions_are_unwrapped(server: MCPServer[None]) -> Non
     wrapped = [d for d in descriptions if "\n" in d.replace("\n\n", "")]
     assert descriptions
     assert wrapped == []
+
+
+async def test_calls_log_counts_but_no_personal_data(
+    server: MCPServer[None], caplog: pytest.LogCaptureFixture
+) -> None:
+    tasks = [Task(id="dentist-prep", title="Call Dr. Rivera", estimated_minutes=60)]
+    busy = [BusyWindow(start=_at(2026, 5, 25, 9), end=_at(2026, 5, 25, 10), title="1:1 with Sam")]
+    args = {
+        "tasks": [t.model_dump(mode="json") for t in tasks],
+        "busy": [b.model_dump(mode="json") for b in busy],
+        "range": WEEK.model_dump(mode="json"),
+        "timezone": "America/New_York",
+    }
+    with caplog.at_level(logging.INFO, logger="openschedule.mcp.server"):
+        await _call(server, "plan_schedule", args)
+    [record] = [r for r in caplog.records if r.name == "openschedule.mcp.server"]
+    line = record.getMessage()
+    assert line.startswith("plan_schedule doctrine=default tasks=1 busy=1 ")
+    assert "added=1" in line
+    assert "valid=True" in line
+    for private in ("dentist", "Rivera", "Sam", "America/New_York"):
+        assert private not in line

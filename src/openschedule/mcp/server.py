@@ -1,14 +1,19 @@
 """MCP server: the agent-facing surface of OpenSchedule.
 
 Agents get two tools, plan and validate, because every round trip costs
-them tokens and latency. The finer-grained primitives stay available from
-Python, REST, and the CLI.
+them tokens and latency. The building blocks behind them stay in Python.
+
+Each call logs one line of counts and codes. Arguments are never logged,
+since task titles and calendar events are personal and often name other
+people.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import logging
+from collections.abc import Iterable, Sequence
 from datetime import datetime
+from time import perf_counter
 
 from mcp.server.mcpserver import MCPServer
 
@@ -24,6 +29,8 @@ from openschedule.core.types import (
     TimeRange,
     ValidationResult,
 )
+
+logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = "\n".join(
     (
@@ -69,7 +76,8 @@ def build_server() -> MCPServer[None]:
         fixed_blocks: Sequence[ScheduleBlock] = (),
         movable_blocks: Sequence[ScheduleBlock] = (),
     ) -> ScheduleResult:
-        return core.plan_schedule(
+        started = perf_counter()
+        result = core.plan_schedule(
             tasks,
             busy,
             range,
@@ -80,6 +88,27 @@ def build_server() -> MCPServer[None]:
             movable_blocks=movable_blocks,
             now=now,
         )
+        changes = result.changes
+        logger.info(
+            "plan_schedule doctrine=%s tasks=%d busy=%d fixed=%d movable=%d added=%d moved=%d "
+            "removed=%d kept=%d unplaced=%d reasons=%s feasible=%s valid=%s codes=%s ms=%d",
+            doctrine,
+            len(tasks),
+            len(busy),
+            len(fixed_blocks),
+            len(movable_blocks),
+            len(changes.added),
+            len(changes.moved),
+            len(changes.removed),
+            len(changes.kept),
+            len(result.unplaced),
+            _codes(u.reason for u in result.unplaced),
+            result.feasibility.feasible,
+            result.validation.valid,
+            _codes(i.code for i in result.validation.issues),
+            _elapsed_ms(started),
+        )
+        return result
 
     @app.tool()
     def validate_plan(
@@ -91,6 +120,26 @@ def build_server() -> MCPServer[None]:
         overrides: PolicyOverrides | None = None,
     ) -> ValidationResult:
         """Check a plan against the calendar and policy, returning every problem as an issue."""
-        return core.validate_plan(plan, tasks, busy, timezone, doctrine, overrides)
+        started = perf_counter()
+        result = core.validate_plan(plan, tasks, busy, timezone, doctrine, overrides)
+        logger.info(
+            "validate_plan doctrine=%s blocks=%d tasks=%d busy=%d valid=%s codes=%s ms=%d",
+            doctrine,
+            len(plan.blocks),
+            len(tasks),
+            len(busy),
+            result.valid,
+            _codes(i.code for i in result.issues),
+            _elapsed_ms(started),
+        )
+        return result
 
     return app
+
+
+def _codes(codes: Iterable[str]) -> str:
+    return ",".join(sorted(set(codes))) or "-"
+
+
+def _elapsed_ms(started: float) -> int:
+    return round((perf_counter() - started) * 1000)
